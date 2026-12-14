@@ -1,16 +1,22 @@
 --- a/TMessagesProj/build.gradle
 +++ b/TMessagesProj/build.gradle
-@@ -413,6 +413,9 @@
+@@ -413,6 +413,15 @@
      implementation 'com.google.firebase:firebase-messaging'
      implementation 'com.google.firebase:firebase-pnv'
      implementation 'com.google.firebase:firebase-crashlytics'
 +    implementation 'com.google.firebase:firebase-crashlytics-ndk'
 +    implementation 'com.google.firebase:firebase-analytics'
-+    implementation 'com.google.firebase:firebase-perf'
++    // Performance's Lite/WKT artifacts overlap the full runtime already used by this app.
++    // Keep one provider; verify real Firebase message serialization before assembling the APK.
++    implementation('com.google.firebase:firebase-perf') {
++        exclude group: 'com.google.protobuf', module: 'protobuf-javalite'
++        exclude group: 'com.google.firebase', module: 'protolite-well-known-types'
++    }
++    implementation 'com.google.protobuf:protobuf-java:4.33.6'
      implementation 'com.google.android.gms:play-services-cast-framework:22.3.1'
      implementation 'com.google.android.gms:play-services-maps:20.0.0'
      implementation 'com.google.android.gms:play-services-auth:21.6.0'
-@@ -486,3 +489,12 @@
+@@ -486,3 +495,45 @@
      // Nothing Glyph SDK (Glyph Interface + Glyph Matrix), локальный AAR
      implementation files('libs/glyph-matrix-sdk-2.0.aar')
  }
@@ -21,6 +27,39 @@
 +        firebaseCrashlytics {
 +            nativeSymbolUploadEnabled true
 +        }
++    }
++}
++
++// Fail before native compilation if another dependency reintroduces overlapping Protobuf providers.
++tasks.register('writeAxiomProtobufArtifacts') {
++    doLast {
++        def cfg = configurations.getByName('debugRuntimeClasspath')
++        def modules = cfg.incoming.resolutionResult.allComponents.collect { it.id }.findAll {
++            it instanceof org.gradle.api.artifacts.component.ModuleComponentIdentifier
++        }
++        def conflicting = modules.findAll {
++            (it.group == 'com.google.protobuf' && it.module in ['protobuf-javalite', 'protobuf-lite']) ||
++            (it.group == 'com.google.firebase' && it.module == 'protolite-well-known-types')
++        }
++        if (!conflicting.isEmpty()) throw new GradleException("Overlapping Protobuf providers: ${conflicting}")
++        def selected = cfg.incoming.artifactView {
++            componentFilter { id ->
++                id instanceof org.gradle.api.artifacts.component.ModuleComponentIdentifier &&
++                ((id.group == 'com.google.protobuf' && id.module == 'protobuf-java') ||
++                 (id.group == 'com.google.firebase' && id.module == 'firebase-perf'))
++            }
++        }.artifacts.artifacts
++        def runtime = selected.find { it.id.componentIdentifier.module == 'protobuf-java' }
++        def performance = selected.find { it.id.componentIdentifier.module == 'firebase-perf' }
++        if (runtime == null || performance == null) throw new GradleException('Missing Protobuf/Firebase runtime artifacts')
++        def report = layout.buildDirectory.file('reports/axiom/protobuf-artifacts.json').get().asFile
++        report.parentFile.mkdirs()
++        report.text = groovy.json.JsonOutput.toJson([
++            fullRuntime: runtime.file.absolutePath,
++            performanceAar: performance.file.absolutePath,
++            runtimeVersion: runtime.id.componentIdentifier.version
++        ])
++        println("Verified one Protobuf provider: ${runtime.id.componentIdentifier}")
 +    }
 +}
 --- a/TMessagesProj/src/main/AndroidManifest.xml
@@ -433,7 +472,7 @@
 +</resources>
 --- /dev/null
 +++ b/docs/AXIOM_FIREBASE_DIAGNOSTICS.md
-@@ -0,0 +1,19 @@
+@@ -0,0 +1,25 @@
 +# Optional Firebase diagnostics
 +
 +The existing Other settings reporting row now opens explicit consent and management controls for Crashlytics, Analytics and Performance Monitoring. Collection is OFF by default. Existing crash-only consent is not silently treated as consent to Analytics. Opted-in debug/test APKs are supported. Turn off cancels active traces, disables SDK collection and requests deletion of unsent crash reports. Resetting app settings also revokes consent. Advertising consent remains denied; automatic Analytics screen reporting and advertising ID collection are disabled.
@@ -453,6 +492,40 @@
 +The Performance bytecode plugin and automatic HTTP URL instrumentation are deliberately not enabled. Telegram's MTProto traffic is not HTTP request timing; explicit operation traces measure the reported symptom without capturing unrelated endpoint URLs. FCM is independent of diagnostics consent and is not modified. A service-account private key is not needed for the client diagnostics integration and must not be placed in this Android app or public repository.
 +
 +Host tests validate consent, lifecycle, bounded capacity, duplicate completion, SDK failure isolation, cancellation and throttling. Full Android compile/native-symbol-upload and prolonged phone tests remain CI/device checks, not claims established by the host harness.
++
++## Protobuf packaging compatibility
++
++The first reporting build reached checkDebugDuplicateClasses but failed because firebase-perf added protobuf-javalite 3.25.5 and protolite-well-known-types 18.0.1 alongside protobuf-java 4.33.6. These artifacts contain overlapping com.google.protobuf classes. The Performance dependency now excludes those two transitive Lite/WKT artifacts and explicitly keeps the full 4.33.6 runtime.
++
++A host smoke test using the actual published Performance 22.0.6 AAR and full runtime passed round-trip serialization for 12 Firebase Performance message types and a nested trace with map counters. This is stronger than merely excluding JARs, but is not a full Android device test. CI checks the resolved dependency graph for extra providers, runs the same compatibility test against its actual resolved artifacts and runs checkDebugDuplicateClasses before native assembly. If another dependency reintroduces a Lite/WKT provider, the build fails explicitly rather than hiding duplicate classes.
+--- /dev/null
++++ b/tests/ProtobufFirebaseCompatibility.java
+@@ -0,0 +1,25 @@
++import com.google.protobuf.*;
++import com.google.firebase.perf.v1.*;
++import java.util.jar.*;
++public class ProtobufFirebaseCompatibility {
++ public static void main(String[] args)throws Exception {
++  int count=0;
++  try(var jar=new JarFile(args[0])) {
++   var entries=jar.entries();
++   while(entries.hasMoreElements()) {
++    String n=entries.nextElement().getName();
++    if(!n.startsWith("com/google/firebase/perf/v1/")||!n.endsWith(".class")||n.contains("$"))continue;
++    Class<?> c=Class.forName(n.substring(0,n.length()-6).replace('/','.'));
++    if(!GeneratedMessageLite.class.isAssignableFrom(c))continue;
++    MessageLite message=(MessageLite)c.getMethod("getDefaultInstance").invoke(null);
++    if(!message.equals(message.getParserForType().parseFrom(message.toByteArray())))throw new AssertionError(n);
++    count++;
++   }
++  }
++  TraceMetric trace=TraceMetric.newBuilder().setName("compatibility_test").setClientStartTimeUs(1).setDurationUs(30_000).putCounters("load_count",1).build();
++  PerfMetric metric=PerfMetric.newBuilder().setTraceMetric(trace).build();
++  if(!metric.equals(PerfMetric.parseFrom(metric.toByteArray())))throw new AssertionError("nested trace roundtrip");
++  if(count<10)throw new AssertionError("insufficient coverage");
++  System.out.println("PASS: "+count+" actual Firebase Performance message types and nested map/trace serialization with the full protobuf runtime");
++ }
++}
 --- /dev/null
 +++ b/tests/test_axiom_diagnostics.py
 @@ -0,0 +1,52 @@
@@ -508,3 +581,22 @@
 +   subprocess.run(compiler+['-d',str(p),*[str(f) for f in p.rglob('*.java')]],check=True,timeout=60)
 +   subprocess.run(['java','-cp',str(p),'Regression'],check=True,timeout=20)
 +if __name__=='__main__':unittest.main()
+--- /dev/null
++++ b/tests/verify_protobuf_runtime.py
+@@ -0,0 +1,16 @@
++#!/usr/bin/env python3
++"""Exercise actual resolved Firebase generated messages with the selected Protobuf runtime."""
++from pathlib import Path
++import json,sys,zipfile,tempfile,subprocess,os
++report=json.loads(Path(sys.argv[1]).read_text());runtime=Path(report['fullRuntime']);aar=Path(report['performanceAar'])
++with tempfile.TemporaryDirectory() as directory:
++    temp=Path(directory);perf=temp/'firebase-perf.jar'
++    with zipfile.ZipFile(aar) as z:perf.write_bytes(z.read('classes.jar'))
++    with zipfile.ZipFile(runtime) as full,zipfile.ZipFile(perf) as firebase:
++        duplicates={n for n in full.namelist() if n.endswith('.class')} & {n for n in firebase.namelist() if n.endswith('.class')}
++        if duplicates:raise SystemExit('Runtime/SDK duplicate classes: '+str(sorted(duplicates)))
++    source=Path(__file__).with_name('ProtobufFirebaseCompatibility.java')
++    classpath=os.pathsep.join([str(perf),str(runtime)])
++    subprocess.run(['java','-m','jdk.compiler/com.sun.tools.javac.Main','-cp',classpath,'-d',str(temp),str(source)],check=True)
++    subprocess.run(['java','-cp',os.pathsep.join([str(temp),classpath]),'ProtobufFirebaseCompatibility',str(perf)],check=True,timeout=30)
++print('Resolved runtime compatibility PASS:',report['runtimeVersion'])

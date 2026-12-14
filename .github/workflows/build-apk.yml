@@ -80,6 +80,11 @@ jobs:
         run: |
           python tests/test_axiom_core.py
           python tests/test_axiom_diagnostics.py
+      - name: Check Protobuf provider and SDK compatibility
+        working-directory: ${{ runner.temp }}/axiomgram
+        run: |
+          ./gradlew --no-daemon --max-workers=1 --console=plain -Pkotlin.compiler.execution.strategy=in-process '-Dorg.gradle.jvmargs=-Xmx5g -XX:ActiveProcessorCount=2 -XX:+UseG1GC -Dfile.encoding=UTF-8' :TMessagesProj:writeAxiomProtobufArtifacts :TMessagesProj:checkDebugDuplicateClasses
+          python tests/verify_protobuf_runtime.py TMessagesProj/build/reports/axiom/protobuf-artifacts.json
       - name: Build fresh native libraries and APK
         working-directory: ${{ runner.temp }}/axiomgram
         run: |
