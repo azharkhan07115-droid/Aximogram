@@ -1,0 +1,510 @@
+--- a/TMessagesProj/build.gradle
++++ b/TMessagesProj/build.gradle
+@@ -413,6 +413,9 @@
+     implementation 'com.google.firebase:firebase-messaging'
+     implementation 'com.google.firebase:firebase-pnv'
+     implementation 'com.google.firebase:firebase-crashlytics'
++    implementation 'com.google.firebase:firebase-crashlytics-ndk'
++    implementation 'com.google.firebase:firebase-analytics'
++    implementation 'com.google.firebase:firebase-perf'
+     implementation 'com.google.android.gms:play-services-cast-framework:22.3.1'
+     implementation 'com.google.android.gms:play-services-maps:20.0.0'
+     implementation 'com.google.android.gms:play-services-auth:21.6.0'
+@@ -486,3 +489,12 @@
+     // Nothing Glyph SDK (Glyph Interface + Glyph Matrix), локальный AAR
+     implementation files('libs/glyph-matrix-sdk-2.0.aar')
+ }
++
++// CMake provides the unstripped native outputs. Upload the matching variant's symbols in CI.
++if (axiomFirebaseEnabled) {
++    android.buildTypes.configureEach {
++        firebaseCrashlytics {
++            nativeSymbolUploadEnabled true
++        }
++    }
++}
+--- a/TMessagesProj/src/main/AndroidManifest.xml
++++ b/TMessagesProj/src/main/AndroidManifest.xml
+@@ -976,8 +976,8 @@
+         <uses-library android:name="org.apache.http.legacy" android:required="false" />
+ 
+         <meta-data
+-            android:name="firebase_analytics_collection_deactivated"
+-            android:value="true" />
++            android:name="firebase_analytics_collection_enabled"
++            android:value="false" />
+         <meta-data
+             android:name="google_analytics_adid_collection_enabled"
+             android:value="false" />
+@@ -1026,6 +1026,9 @@
+             android:value="5" />
+ 
+         <meta-data android:name="firebase_crashlytics_collection_enabled" android:value="false" />
++        <meta-data android:name="firebase_performance_collection_enabled" android:value="false" />
++        <meta-data android:name="google_analytics_automatic_screen_reporting_enabled" android:value="false" />
++        <meta-data android:name="google_analytics_default_allow_ad_personalization_signals" android:value="false" />
+ 
+         <provider
+             android:name="com.google.mlkit.common.internal.MlKitInitProvider"
+--- a/TMessagesProj/src/main/java/app/exteraless/general/GeneralHelper.java
++++ b/TMessagesProj/src/main/java/app/exteraless/general/GeneralHelper.java
+@@ -151,6 +151,7 @@
+     }
+ 
+     public static void resetAllSettings() {
++        app.exteraless.status.AxiomDiagnostics.setEnabled(false);
+         resetSettings();
+         Context context = ApplicationLoader.applicationContext;
+         context.getSharedPreferences("nekocloud", Context.MODE_PRIVATE).edit().clear().commit();
+--- a/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraOtherActivity.java
++++ b/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraOtherActivity.java
+@@ -171,12 +171,29 @@
+                 getParentLayout().rebuildAllFragmentViews(false, false);
+             }
+         } else if (position == crashReportsRow) {
+-            boolean enabled = GeneralConfig.crashReports.toggleConfigBool();
+-            if (view instanceof TextCheckCell) {
+-                ((TextCheckCell) view).setChecked(enabled);
+-            }
+-            FirebaseCrashlytics.getInstance().setCrashlyticsCollectionEnabled(
+-                    AndroidUtil.shouldEnableCrashlytics());
++            if (!org.telegram.messenger.BuildConfig.AXIOM_FIREBASE_ENABLED) return;
++            boolean enabled = app.exteraless.status.AxiomDiagnostics.isEnabled();
++            AlertDialog.Builder dialog = new AlertDialog.Builder(getParentActivity());
++            dialog.setTitle(getString(R.string.AxiomDiagnosticsTitle));
++            dialog.setMessage(getString(R.string.AxiomDiagnosticsConsent));
++            dialog.setNegativeButton(getString(R.string.Cancel), null);
++            if (enabled) {
++                dialog.setPositiveButton(getString(R.string.AxiomDiagnosticsTest), (d, which) -> {
++                    app.exteraless.status.AxiomDiagnostics.sendTestReport();
++                    org.telegram.ui.Components.BulletinFactory.of(this).createSimpleBulletin(
++                            R.raw.info, getString(R.string.AxiomDiagnosticsTestQueued)).show();
++                });
++                dialog.setNeutralButton(getString(R.string.AxiomDiagnosticsDisable), (d, which) -> {
++                    app.exteraless.status.AxiomDiagnostics.setEnabled(false);
++                    if (view instanceof TextCheckCell) ((TextCheckCell) view).setChecked(false);
++                });
++            } else {
++                dialog.setPositiveButton(getString(R.string.AxiomDiagnosticsEnable), (d, which) -> {
++                    app.exteraless.status.AxiomDiagnostics.setEnabled(true);
++                    if (view instanceof TextCheckCell) ((TextCheckCell) view).setChecked(app.exteraless.status.AxiomDiagnostics.isEnabled());
++                });
++            }
++            showDialog(dialog.create());
+         } else if (position == contentCaptureRow) {
+             toggleCheck(view, GeneralConfig.contentCapture);
+             GeneralHelper.applyContentCapture(getParentActivity());
+@@ -347,8 +364,9 @@
+                                 getString(R.string.OEGeneralNoBlurMediaInfo), GeneralConfig.noBlurMedia(), true, true);
+                         cell.setIcon(R.drawable.msg_spoiler_off);
+                     } else if (position == crashReportsRow) {
+-                        cell.setTextAndCheck(getString(R.string.OEGeneralCrashReports),
+-                                GeneralConfig.crashReports(), true);
++                        cell.setTextAndValueAndCheck(getString(R.string.AxiomDiagnosticsTitle),
++                                getString(R.string.AxiomDiagnosticsInfo), app.exteraless.status.AxiomDiagnostics.isEnabled(), true, true);
++                        cell.setEnabled(org.telegram.messenger.BuildConfig.AXIOM_FIREBASE_ENABLED, null);
+                         cell.setIcon(R.drawable.msg_report);
+                     } else if (position == contentCaptureRow) {
+                         cell.setTextAndValueAndCheck(getString(R.string.OEGeneralContentCapture),
+--- /dev/null
++++ b/TMessagesProj/src/main/java/app/exteraless/status/AxiomDiagnostics.java
+@@ -0,0 +1,201 @@
++package app.exteraless.status;
++
++import android.content.Context;
++import android.content.SharedPreferences;
++import android.os.Bundle;
++import android.os.SystemClock;
++import com.google.firebase.analytics.FirebaseAnalytics;
++import com.google.firebase.crashlytics.FirebaseCrashlytics;
++import com.google.firebase.perf.FirebasePerformance;
++import com.google.firebase.perf.metrics.Trace;
++import org.telegram.messenger.ApplicationLoader;
++import org.telegram.messenger.BuildConfig;
++import java.util.EnumMap;
++import java.util.Set;
++import java.util.Collections;
++import java.util.concurrent.ConcurrentHashMap;
++import java.util.concurrent.Executors;
++import java.util.concurrent.ScheduledExecutorService;
++import java.util.concurrent.ScheduledFuture;
++import java.util.concurrent.Semaphore;
++import java.util.concurrent.TimeUnit;
++import java.util.concurrent.atomic.AtomicBoolean;
++
++/** Optional diagnostics. Identifiers are used only as in-memory correlation keys, never SDK attributes. */
++public final class AxiomDiagnostics {
++    private static volatile boolean enabled;
++    private static SharedPreferences preferences;
++    private static final long PROCESS_START = SystemClock.elapsedRealtime();
++    private static final long TIMEOUT_MS = 30_000;
++    private static final Semaphore slots = new Semaphore(64);
++    private static final Set<Operation> active = Collections.newSetFromMap(new ConcurrentHashMap<Operation, Boolean>());
++    private static final ConcurrentHashMap<String, Operation> sends = new ConcurrentHashMap<>();
++    private static final ScheduledExecutorService timer = Executors.newSingleThreadScheduledExecutor(r -> {
++        Thread thread = new Thread(r, "AxiomDiagnostics");
++        thread.setDaemon(true);
++        return thread;
++    });
++    private static long lastTimeoutReport;
++    private static int timeoutReports;
++    private AxiomDiagnostics() {}
++
++    public static void initialize(Context context) {
++        preferences = context.getSharedPreferences("axiom_diagnostics", Context.MODE_PRIVATE);
++        enabled = BuildConfig.AXIOM_FIREBASE_ENABLED && preferences.getBoolean("consent_v1", false)
++                && app.exteraless.general.GeneralConfig.crashReports.Bool();
++        applyCollection();
++    }
++
++    public static boolean isEnabled() { return enabled; }
++
++    public static void setEnabled(boolean value) {
++        enabled = value && BuildConfig.AXIOM_FIREBASE_ENABLED && preferences != null;
++        if (preferences != null) preferences.edit().putBoolean("consent_v1", enabled).apply();
++        app.exteraless.general.GeneralConfig.crashReports.setConfigBool(enabled);
++        applyCollection();
++        if (!enabled) {
++            // Disable SDK collection before stopping active traces.
++            for (Operation operation : active) operation.finish("consent_revoked");
++            sends.clear();
++        }
++    }
++
++    private static void applyCollection() {
++        if (!BuildConfig.AXIOM_FIREBASE_ENABLED) return;
++        try {
++            FirebaseAnalytics analytics = FirebaseAnalytics.getInstance(ApplicationLoader.applicationContext);
++            EnumMap<FirebaseAnalytics.ConsentType, FirebaseAnalytics.ConsentStatus> consent =
++                    new EnumMap<>(FirebaseAnalytics.ConsentType.class);
++            consent.put(FirebaseAnalytics.ConsentType.ANALYTICS_STORAGE,
++                    enabled ? FirebaseAnalytics.ConsentStatus.GRANTED : FirebaseAnalytics.ConsentStatus.DENIED);
++            consent.put(FirebaseAnalytics.ConsentType.AD_STORAGE, FirebaseAnalytics.ConsentStatus.DENIED);
++            consent.put(FirebaseAnalytics.ConsentType.AD_USER_DATA, FirebaseAnalytics.ConsentStatus.DENIED);
++            consent.put(FirebaseAnalytics.ConsentType.AD_PERSONALIZATION, FirebaseAnalytics.ConsentStatus.DENIED);
++            analytics.setConsent(consent);
++            analytics.setAnalyticsCollectionEnabled(enabled);
++            FirebasePerformance.getInstance().setPerformanceCollectionEnabled(enabled);
++            FirebaseCrashlytics crash = FirebaseCrashlytics.getInstance();
++            crash.setCrashlyticsCollectionEnabled(enabled); // Includes opted-in debug/test APKs.
++            if (!enabled) crash.deleteUnsentReports();
++        } catch (RuntimeException ignored) {
++            // SDK availability must never block startup, chats or sending.
++        }
++    }
++
++    public static Operation beginChatLoad() { return begin("chat_initial_load"); }
++
++    private static Operation begin(String name) {
++        if (!enabled || !slots.tryAcquire()) return null;
++        Operation operation = null;
++        try {
++            Trace trace = FirebasePerformance.getInstance().newTrace(name);
++            trace.start();
++            operation = new Operation(name, trace);
++            active.add(operation);
++            Operation captured = operation;
++            operation.timeout = timer.schedule(() -> captured.finish("timeout"), TIMEOUT_MS, TimeUnit.MILLISECONDS);
++            if (operation.closed.get()) operation.timeout.cancel(false);
++            if (!enabled) operation.finish("consent_revoked");
++            return operation;
++        } catch (RuntimeException ignored) {
++            if (operation != null) operation.finish("unavailable"); else slots.release();
++            return null;
++        }
++    }
++
++    public static void beginSend(int account, int messageId) {
++        if (!enabled) return;
++        String key = account + ":" + messageId;
++        if (sends.containsKey(key)) return;
++        Operation operation = begin("message_sending_queue");
++        if (operation == null) return;
++        operation.sendKey = key;
++        if (sends.putIfAbsent(key, operation) != null) operation.finish("duplicate");
++        if (operation.closed.get()) sends.remove(key, operation);
++    }
++
++    public static void cancelAccount(int account) {
++        String prefix = account + ":";
++        for (var entry : sends.entrySet()) {
++            if (entry.getKey().startsWith(prefix) && sends.remove(entry.getKey(), entry.getValue())) {
++                entry.getValue().finish("closed");
++            }
++        }
++    }
++
++    public static void finishSend(int account, int messageId) {
++        Operation operation = sends.remove(account + ":" + messageId);
++        finish(operation, "left_queue"); // Queue removal alone is not a successful server acknowledgement.
++    }
++
++    public static void finish(Operation operation, String outcome) {
++        if (operation != null) operation.finish(outcome);
++    }
++
++    /** Explicit user action only; creates no real crash and sends no private app data. */
++    public static void sendTestReport() {
++        if (!enabled) return;
++        try {
++            FirebaseCrashlytics.getInstance().recordException(new DiagnosticsTest());
++            FirebaseAnalytics.getInstance(ApplicationLoader.applicationContext)
++                    .logEvent("diagnostics_test", new Bundle());
++        } catch (RuntimeException ignored) {}
++    }
++
++    private static synchronized boolean allowTimeoutReport() {
++        long now = SystemClock.elapsedRealtime();
++        if (timeoutReports >= 5 || timeoutReports > 0 && now - lastTimeoutReport < 60_000) return false;
++        timeoutReports++;
++        lastTimeoutReport = now;
++        return true;
++    }
++
++    private static void completed(Operation operation, String outcome) {
++        if (!enabled || outcome.equals("duplicate") || outcome.equals("consent_revoked") || outcome.equals("unavailable")) return;
++        try {
++            Bundle event = new Bundle();
++            event.putString("operation", operation.name);
++            event.putString("outcome", outcome);
++            event.putLong("duration_ms", Math.max(0, SystemClock.elapsedRealtime() - operation.started));
++            event.putString("process_age", SystemClock.elapsedRealtime() - PROCESS_START >= 3_600_000 ? "over_hour" : "under_hour");
++            FirebaseAnalytics.getInstance(ApplicationLoader.applicationContext).logEvent("diagnostic_operation", event);
++            if (outcome.equals("timeout") && !ApplicationLoader.mainInterfacePaused && allowTimeoutReport()) {
++                FirebaseCrashlytics.getInstance().recordException(operation.name.equals("chat_initial_load")
++                        ? new ChatLoadSlow() : new SendingQueueSlow());
++            }
++        } catch (RuntimeException ignored) {}
++    }
++
++    public static final class Operation {
++        private final String name;
++        private final Trace trace;
++        private final long started = SystemClock.elapsedRealtime();
++        private final AtomicBoolean closed = new AtomicBoolean();
++        private volatile ScheduledFuture<?> timeout;
++        private volatile String sendKey;
++        private Operation(String name, Trace trace) { this.name = name; this.trace = trace; }
++        private void finish(String outcome) {
++            if (!closed.compareAndSet(false, true)) return;
++            ScheduledFuture<?> pending = timeout;
++            if (pending != null) pending.cancel(false);
++            active.remove(this);
++            if (sendKey != null) sends.remove(sendKey, this);
++            slots.release();
++            try {
++                trace.putAttribute("outcome", outcome);
++                trace.putAttribute("app_state", ApplicationLoader.mainInterfacePaused ? "background" : "foreground");
++                trace.stop();
++            } catch (RuntimeException ignored) {}
++            completed(this, outcome);
++        }
++    }
++    private static final class DiagnosticsTest extends RuntimeException {
++        DiagnosticsTest() { super("Axiomgram user-requested diagnostics test; no real crash"); }
++    }
++    private static final class ChatLoadSlow extends RuntimeException {
++        ChatLoadSlow() { super("Initial chat load remained pending for 30 seconds; this does not prove deadlock"); }
++    }
++    private static final class SendingQueueSlow extends RuntimeException {
++        SendingQueueSlow() { super("Message remained in sending queue for 30 seconds; connectivity may explain this"); }
++    }
++}
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java
+@@ -353,7 +353,7 @@
+             app.exteraless.debug.EnergyProfiler.resumeIfEnabled(applicationContext);
+         }
+         SharedPrefsHelper.init(applicationContext);
+-        if (BuildConfig.AXIOM_FIREBASE_ENABLED) FirebaseCrashlytics.getInstance().setCrashlyticsCollectionEnabled(AndroidUtil.shouldEnableCrashlytics());
++        app.exteraless.status.AxiomDiagnostics.initialize(applicationContext);
+         Utilities.globalQueue.postRunnable(app.exteraless.crash.CrashLog::reportOutOfMemory);
+         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) { //TODO improve account
+             UserConfig.getInstance(a).loadConfig();
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java
+@@ -998,6 +998,7 @@
+     }
+ 
+     public void cleanup() {
++        app.exteraless.status.AxiomDiagnostics.cancelAccount(currentAccount);
+         delayedMessages.clear();
+         unsentMessages.clear();
+         sendingMessages.clear();
+@@ -7762,6 +7763,10 @@
+             editingMessages.put(message.id, message);
+         } else {
+             boolean contains = sendingMessages.indexOfKey(message.id) >= 0;
++            if (!scheduled && !contains && !MessageObject.isEphemeral(message)
++                    && !DialogObject.isEncryptedDialog(MessageObject.getDialogId(message))) {
++                app.exteraless.status.AxiomDiagnostics.beginSend(currentAccount, message.id);
++            }
+             removeFromUploadingMessages(message.id, scheduled);
+             sendingMessages.put(message.id, message);
+             if (!scheduled && !contains && !MessageObject.isEphemeral(message)) {
+@@ -7785,6 +7790,7 @@
+             message = sendingMessages.get(mid);
+             if (message != null) {
+                 sendingMessages.remove(mid);
++                app.exteraless.status.AxiomDiagnostics.finishSend(currentAccount, mid);
+                 if (!scheduled) {
+                     long did = MessageObject.getDialogId(message);
+                     Integer currentCount = sendingMessagesIdDialogs.get(did);
+--- a/TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java
++++ b/TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java
+@@ -15,6 +15,7 @@
+ import androidx.annotation.Keep;
+ 
+ import app.exteraless.feed.FeedRequestNormalizer;
++import com.radolyn.ayugram.utils.AyuGhostUtils;
+ 
+ import androidx.annotation.Nullable;
+ import androidx.annotation.OptIn;
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+@@ -1113,6 +1113,7 @@
+     private boolean[] forwardEndReached = new boolean[]{true, true};
+     private boolean hideForwardEndReached;
+     private boolean loading = true;
++    private app.exteraless.status.AxiomDiagnostics.Operation axiomInitialLoad;
+     private boolean firstLoading = true;
+     private boolean chatWasReset;
+     private boolean firstUnreadSent;
+@@ -3499,6 +3500,10 @@
+         }
+ 
+         super.onFragmentCreate();
++        if (chatMode == MODE_DEFAULT && currentEncryptedChat == null) {
++            app.exteraless.status.AxiomDiagnostics.finish(axiomInitialLoad, "closed");
++            axiomInitialLoad = app.exteraless.status.AxiomDiagnostics.beginChatLoad();
++        }
+ 
+         if (chatMode == MODE_PINNED) {
+             ArrayList<MessageObject> messageObjects = new ArrayList<>();
+@@ -3689,6 +3694,7 @@
+         }
+         if (arguments != null) org.telegram.messenger.FeedReports.pendingLink.opened(arguments); // a forward header's open_channel
+ 
++        if (!loading) app.exteraless.status.AxiomDiagnostics.finish(axiomInitialLoad, "ready");
+         return true;
+     }
+ 
+@@ -3868,6 +3874,8 @@
+ 
+     @Override
+     public void onFragmentDestroy() {
++        app.exteraless.status.AxiomDiagnostics.finish(axiomInitialLoad, "closed");
++        axiomInitialLoad = null;
+         app.exteraless.plugins.menus.MenuInjector.releaseMessageMenu(this);
+         app.exteraless.plugins.PluginViewProxies.release(fragmentView);
+         AndroidUtilities.cancelRunOnUIThread(addToChatsOfferEnd); // [NEWS-ADD-CHATS]
+@@ -24552,6 +24560,8 @@
+                 }
+             }
+             loading = false;
++            app.exteraless.status.AxiomDiagnostics.finish(axiomInitialLoad, "ready");
++            axiomInitialLoad = null;
+             if (onChatMessagesLoaded != null) {
+                 onChatMessagesLoaded.run();
+                 onChatMessagesLoaded = null;
+--- a/TMessagesProj/src/main/java/tw/nekomimi/nekogram/utils/AndroidUtil.java
++++ b/TMessagesProj/src/main/java/tw/nekomimi/nekogram/utils/AndroidUtil.java
+@@ -445,7 +445,6 @@
+     }
+ 
+     public static boolean shouldEnableCrashlytics() {
+-        return !BuildConfig.DEBUG
+-                && app.exteraless.general.GeneralConfig.crashReports();
++        return BuildConfig.AXIOM_FIREBASE_ENABLED && app.exteraless.status.AxiomDiagnostics.isEnabled();
+     }
+ }
+--- /dev/null
++++ b/TMessagesProj/src/main/res/values/axiomgram_diagnostics.xml
+@@ -0,0 +1,10 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="AxiomDiagnosticsTitle">Diagnostics and performance reports</string>
++    <string name="AxiomDiagnosticsInfo">Optional Firebase crash reports, basic usage events and loading timings. Tap to manage or send a test report.</string>
++    <string name="AxiomDiagnosticsConsent">Allow this app to send crash and supported ANR reports, basic Analytics events and performance measurements to Firebase? This also works in test builds. Custom diagnostic events contain operation names, outcomes and durations, without chat content, phone numbers, account IDs or message IDs. Firebase may collect device/app metadata and an installation identifier. Advertising consent remains denied. You can turn this off here at any time.</string>
++    <string name="AxiomDiagnosticsEnable">Enable diagnostics</string>
++    <string name="AxiomDiagnosticsDisable">Turn off</string>
++    <string name="AxiomDiagnosticsTest">Send test report</string>
++    <string name="AxiomDiagnosticsTestQueued">Non-fatal test queued. Reopen the app later and check Crashlytics; delivery is not yet confirmed.</string>
++</resources>
+--- /dev/null
++++ b/docs/AXIOM_FIREBASE_DIAGNOSTICS.md
+@@ -0,0 +1,19 @@
++# Optional Firebase diagnostics
++
++The existing Other settings reporting row now opens explicit consent and management controls for Crashlytics, Analytics and Performance Monitoring. Collection is OFF by default. Existing crash-only consent is not silently treated as consent to Analytics. Opted-in debug/test APKs are supported. Turn off cancels active traces, disables SDK collection and requests deletion of unsent crash reports. Resetting app settings also revokes consent. Advertising consent remains denied; automatic Analytics screen reporting and advertising ID collection are disabled.
++
++Choose Send test report after enabling diagnostics to queue an identifiable synthetic non-fatal error and an Analytics test event. No real crash is forced. Reopen the app later and check the correct Firebase Android app dashboard. No dashboard event has been verified by this code change; tests use SDK stubs, not the live Firebase service. Analytics project linking and console alert preferences remain owner-controlled console actions.
++
++The existing Firebase BoM 34.19.0 is retained for the source's Android 6/minSdk 23 support. Gemini's suggested wholesale replacement with BoM 35.x and old Google services plugin versions is not applied. The current Google services and Crashlytics plugins are reused.
++
++Crashlytics NDK is included and native symbol upload is enabled for CMake outputs. CI explicitly runs uploadCrashlyticsSymbolFileDebug after building this debug APK. It uses the matching native build outputs, not src/main/jniLibs or old donor libraries. Prebuilt archives may not contain full debug information. Successful symbol upload does not prove delivery of a crash event. Supported Android ANR reporting is provided by Crashlytics; an asynchronous chat queue stall need not be an ANR.
++
++Performance SDK provides automatic supported app lifecycle/screen metrics after consent. Programmatic traces measure initial ordinary chat loading and entry/exit of the sending queue. The sending metric excludes media upload before queue entry, scheduled messages, edits, ephemeral and secret-chat messages. Queue exit is labelled left_queue, not successful delivery. Initial chat loading starts after fragment initialization and ends when loading clears or the fragment closes. It is not a first-frame/render correctness measurement.
++
++The timeout is 30 seconds per measured operation. The original symptom starts after at least an hour of app use; it does not mean a chat must load for an hour. Only a coarse under_hour/over_hour process-age bucket is logged, not an account session ID. Slow-operation non-fatal reports are foreground-only, limited to five per process and at least 60 seconds apart. At most 64 operations can remain active. Traces are cancelled on consent revocation, fragment destruction or sending-account cleanup, and all expire after 30 seconds.
++
++Custom event fields are operation name, outcome, elapsed duration and process-age bucket; trace attributes are outcome and app state. Account/message IDs are only temporary in-memory correlation keys and never sent as attributes. No custom chat text, phone numbers, authentication tokens, chat IDs or raw server exception messages are submitted. Firebase itself processes app/device metadata and installation identifiers according to its SDK behavior; general uncaught exception content still warrants normal release review.
++
++The Performance bytecode plugin and automatic HTTP URL instrumentation are deliberately not enabled. Telegram's MTProto traffic is not HTTP request timing; explicit operation traces measure the reported symptom without capturing unrelated endpoint URLs. FCM is independent of diagnostics consent and is not modified. A service-account private key is not needed for the client diagnostics integration and must not be placed in this Android app or public repository.
++
++Host tests validate consent, lifecycle, bounded capacity, duplicate completion, SDK failure isolation, cancellation and throttling. Full Android compile/native-symbol-upload and prolonged phone tests remain CI/device checks, not claims established by the host harness.
+--- /dev/null
++++ b/tests/test_axiom_diagnostics.py
+@@ -0,0 +1,52 @@
++from pathlib import Path
++import tempfile,subprocess,shutil,unittest
++ROOT=Path(__file__).resolve().parents[1]
++class Diagnostics(unittest.TestCase):
++ def test_production_lifecycle(self):
++  files={
++'android/content/SharedPreferences.java':'''package android.content;public interface SharedPreferences {boolean getBoolean(String k,boolean d);Editor edit();interface Editor{Editor putBoolean(String k,boolean v);void apply();}}''',
++'android/content/Context.java':'''package android.content;import java.util.*;public class Context {public static final int MODE_PRIVATE=0;final Map<String,Boolean> map=new HashMap<>();public SharedPreferences getSharedPreferences(String n,int m){return new SharedPreferences(){public boolean getBoolean(String k,boolean d){return map.getOrDefault(k,d);}public Editor edit(){return new Editor(){public Editor putBoolean(String k,boolean v){map.put(k,v);return this;}public void apply(){}};}};}}''',
++'android/os/SystemClock.java':'''package android.os;public class SystemClock{public static long now;public static long elapsedRealtime(){return now;}}''',
++'android/os/Bundle.java':'''package android.os;public class Bundle extends java.util.HashMap<String,Object>{public void putString(String k,String v){put(k,v);}public void putLong(String k,long v){put(k,v);}}''',
++'org/telegram/messenger/ApplicationLoader.java':'''package org.telegram.messenger;public class ApplicationLoader {public static android.content.Context applicationContext=new android.content.Context();public static boolean mainInterfacePaused=false;}''',
++'org/telegram/messenger/BuildConfig.java':'''package org.telegram.messenger;public class BuildConfig{public static boolean AXIOM_FIREBASE_ENABLED=true;}''',
++'app/exteraless/general/GeneralConfig.java':'''package app.exteraless.general;public class GeneralConfig {public static Item crashReports=new Item();public static class Item{boolean value;public boolean Bool(){return value;}public void setConfigBool(boolean v){value=v;}}}''',
++'com/google/firebase/analytics/FirebaseAnalytics.java':'''package com.google.firebase.analytics;import android.os.Bundle;import java.util.*;public class FirebaseAnalytics{public enum ConsentType{ANALYTICS_STORAGE,AD_STORAGE,AD_USER_DATA,AD_PERSONALIZATION}public enum ConsentStatus{GRANTED,DENIED}public static FirebaseAnalytics instance=new FirebaseAnalytics();public boolean enabled;public Map<ConsentType,ConsentStatus> consent;public List<Bundle> events=new ArrayList<>();public static FirebaseAnalytics getInstance(android.content.Context c){return instance;}public void setConsent(Map<ConsentType,ConsentStatus> v){consent=v;}public void setAnalyticsCollectionEnabled(boolean v){enabled=v;}public void logEvent(String n,Bundle b){if(enabled)events.add(b);}}''',
++'com/google/firebase/crashlytics/FirebaseCrashlytics.java':'''package com.google.firebase.crashlytics;import java.util.*;public class FirebaseCrashlytics{public static FirebaseCrashlytics instance=new FirebaseCrashlytics();public boolean enabled;public int deletions;public List<Throwable> reports=new ArrayList<>();public static FirebaseCrashlytics getInstance(){return instance;}public void setCrashlyticsCollectionEnabled(boolean v){enabled=v;}public void deleteUnsentReports(){deletions++;}public void recordException(Throwable t){reports.add(t);}}''',
++'com/google/firebase/perf/metrics/Trace.java':'''package com.google.firebase.perf.metrics;import java.util.*;public class Trace{public Map<String,String> attributes=new HashMap<>();public String name;public int stops;public boolean collected;public Trace(String n){name=n;}public void start(){}public void putAttribute(String k,String v){attributes.put(k,v);}public void stop(){stops++;collected=com.google.firebase.perf.FirebasePerformance.instance.enabled;}}''',
++'com/google/firebase/perf/FirebasePerformance.java':'''package com.google.firebase.perf;import com.google.firebase.perf.metrics.Trace;import java.util.*;public class FirebasePerformance{public static FirebasePerformance instance=new FirebasePerformance();public boolean enabled,fail;public List<Trace> traces=new ArrayList<>();public static FirebasePerformance getInstance(){return instance;}public void setPerformanceCollectionEnabled(boolean v){enabled=v;}public Trace newTrace(String n){if(fail)throw new IllegalStateException("injected");Trace t=new Trace(n);traces.add(t);return t;}}'''}
++  files['app/exteraless/status/AxiomDiagnostics.java']=(ROOT/'TMessagesProj/src/main/java/app/exteraless/status/AxiomDiagnostics.java').read_text()
++  files['Regression.java']='''import app.exteraless.status.AxiomDiagnostics;import org.telegram.messenger.*;import com.google.firebase.analytics.*;import com.google.firebase.crashlytics.*;import com.google.firebase.perf.*;import java.lang.reflect.*;
++public class Regression{
++ static void check(boolean b,String m){if(!b)throw new AssertionError(m);}
++ static void timeout(Object op)throws Exception{Method m=op.getClass().getDeclaredMethod("finish",String.class);m.setAccessible(true);m.invoke(op,"timeout");}
++ public static void main(String[] args)throws Exception{
++  var analytics=FirebaseAnalytics.instance;var crash=FirebaseCrashlytics.instance;var perf=FirebasePerformance.instance;
++  AxiomDiagnostics.initialize(ApplicationLoader.applicationContext);
++  check(!AxiomDiagnostics.isEnabled()&&!analytics.enabled&&!crash.enabled&&!perf.enabled,"default opt-out");
++  check(AxiomDiagnostics.beginChatLoad()==null&&perf.traces.isEmpty(),"no trace without consent");
++  AxiomDiagnostics.sendTestReport();check(crash.reports.isEmpty(),"no test without consent");
++  AxiomDiagnostics.setEnabled(true);check(analytics.enabled&&crash.enabled&&perf.enabled,"test-build collection enabled");
++  check(analytics.consent.get(FirebaseAnalytics.ConsentType.AD_STORAGE)==FirebaseAnalytics.ConsentStatus.DENIED&&analytics.consent.get(FirebaseAnalytics.ConsentType.AD_PERSONALIZATION)==FirebaseAnalytics.ConsentStatus.DENIED,"no advertising consent");
++  var op=AxiomDiagnostics.beginChatLoad();var trace=perf.traces.getLast();AxiomDiagnostics.finish(op,"ready");AxiomDiagnostics.finish(op,"closed");check(trace.stops==1,"double-close");
++  var pending=new AxiomDiagnostics.Operation[64];for(int i=0;i<64;i++)pending[i]=AxiomDiagnostics.beginChatLoad();
++  check(pending[63]!=null&&AxiomDiagnostics.beginChatLoad()==null,"bounded capacity");for(var p:pending)AxiomDiagnostics.finish(p,"closed");
++  perf.fail=true;check(AxiomDiagnostics.beginChatLoad()==null,"SDK failure isolation");perf.fail=false;check(AxiomDiagnostics.beginChatLoad()!=null,"permit recovered after failure");AxiomDiagnostics.setEnabled(false);
++  AxiomDiagnostics.setEnabled(true);int before=perf.traces.size();AxiomDiagnostics.beginSend(42,-54321);AxiomDiagnostics.beginSend(42,-54321);check(perf.traces.size()==before+1,"send dedup");AxiomDiagnostics.finishSend(42,-54321);check(perf.traces.getLast().attributes.get("outcome").equals("left_queue"),"does not claim success");
++  AxiomDiagnostics.beginSend(42,-111);AxiomDiagnostics.cancelAccount(42);check(perf.traces.getLast().attributes.get("outcome").equals("closed"),"account cleanup");
++  op=AxiomDiagnostics.beginChatLoad();trace=perf.traces.getLast();int events=analytics.events.size();AxiomDiagnostics.setEnabled(false);check(trace.stops==1&&!trace.collected&&analytics.events.size()==events,"revoke cancels without collecting trace");
++  AxiomDiagnostics.initialize(ApplicationLoader.applicationContext);check(!AxiomDiagnostics.isEnabled(),"opt-out persists");AxiomDiagnostics.setEnabled(true);
++  int reports=crash.reports.size();for(int i=0;i<8;i++){android.os.SystemClock.now=30_000+i*61_000;timeout(AxiomDiagnostics.beginChatLoad());}check(crash.reports.size()==reports+5,"timeout report cap");
++  AxiomDiagnostics.sendTestReport();check(crash.reports.getLast().getMessage().contains("user-requested"),"explicit non-fatal test");
++  for(var t:perf.traces){check(!t.attributes.toString().contains("54321")&&!t.attributes.toString().contains("42"),"no identifiers in attributes");}
++  for(var e:analytics.events)for(String key:e.keySet())check(java.util.Set.of("operation","outcome","duration_ms","process_age").contains(key),"unexpected analytics data");
++  AxiomDiagnostics.setEnabled(false);check(crash.deletions>0,"unsent report deletion requested");System.out.println("PASS: consent, persistence, cancellation, bounded traces, duplicate completion, SDK failures, send cleanup and rate limits");
++ }
++}'''
++  with tempfile.TemporaryDirectory() as tmp:
++   p=Path(tmp)
++   for name,body in files.items():f=p/name;f.parent.mkdir(parents=True,exist_ok=True);f.write_text(body)
++   compiler=[shutil.which('javac')] if shutil.which('javac') else ['java','-m','jdk.compiler/com.sun.tools.javac.Main']
++   subprocess.run(compiler+['-d',str(p),*[str(f) for f in p.rglob('*.java')]],check=True,timeout=60)
++   subprocess.run(['java','-cp',str(p),'Regression'],check=True,timeout=20)
++if __name__=='__main__':unittest.main()

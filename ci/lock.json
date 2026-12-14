@@ -1,5 +1,6 @@
 {
   "upstream_commit": "13ffa838d1cc8ac34a297913e44b6fd6c8cb8516",
   "upstream_archive_sha256": "440c47c6eb565e22b9321aa95e86c794cc8c8242718a476c7aed3852595044de",
-  "overlay_sha256": "39fc8f296ab50e3b9a57ab0f69193d42423fa65a9b19ece8db3e916a0a26f400"
+  "overlay_sha256": "39fc8f296ab50e3b9a57ab0f69193d42423fa65a9b19ece8db3e916a0a26f400",
+  "reporting_patch_sha256": "8281e08082ebb466e7a63ee930fe4c7e56c453b2ef2a82e7efc19d540f560316"
 }

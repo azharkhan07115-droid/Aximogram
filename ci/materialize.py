@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 from pathlib import Path
-import json,zipfile,urllib.request,hashlib,sys,shutil
+import json,zipfile,urllib.request,hashlib,sys,shutil,subprocess
 CI=Path(__file__).resolve().parent;repo=CI.parent;lock=json.loads((CI/'lock.json').read_text());dest=Path(sys.argv[1]).resolve()
 if dest.exists() and any(dest.iterdir()): raise SystemExit('Destination must be empty')
 dest.mkdir(parents=True,exist_ok=True)
@@ -23,6 +23,10 @@ def extract(path,strip_root=False):
             mode=(i.external_attr>>16)&0o777
             if mode:target.chmod(mode)
 extract(archive,True);extract(CI/'axiom-overlay.zip');archive.unlink()
+# Apply the separately reviewable diagnostics integration to this exact source overlay.
+verify(CI/'reporting.patch', lock['reporting_patch_sha256'])
+subprocess.run(['git', 'apply', '--check', str(CI/'reporting.patch')], cwd=dest, check=True)
+subprocess.run(['git', 'apply', str(CI/'reporting.patch')], cwd=dest, check=True)
 # Use only this app's Firebase registration; remove inherited variant configs.
 firebase = json.loads((CI/'firebase/google-services.json').read_text())
 clients = firebase.get('client', [])

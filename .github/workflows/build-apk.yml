@@ -77,12 +77,18 @@ jobs:
           PYCONFIG
       - name: Run host regressions
         working-directory: ${{ runner.temp }}/axiomgram
-        run: python tests/test_axiom_core.py
+        run: |
+          python tests/test_axiom_core.py
+          python tests/test_axiom_diagnostics.py
       - name: Build fresh native libraries and APK
         working-directory: ${{ runner.temp }}/axiomgram
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon --max-workers=1 --console=plain -Pkotlin.compiler.execution.strategy=in-process '-Dorg.gradle.jvmargs=-Xmx5g -XX:ActiveProcessorCount=2 -XX:+UseG1GC -Dfile.encoding=UTF-8' :TMessagesProj:assembleDebug
+      - name: Upload matching native crash symbols
+        working-directory: ${{ runner.temp }}/axiomgram
+        run: |
+          ./gradlew --no-daemon --max-workers=1 --console=plain -Pkotlin.compiler.execution.strategy=in-process '-Dorg.gradle.jvmargs=-Xmx5g -XX:ActiveProcessorCount=2 -XX:+UseG1GC -Dfile.encoding=UTF-8' :TMessagesProj:uploadCrashlyticsSymbolFileDebug
       - name: Verify APK and signing
         run: |
           apk=$(find "$RUNNER_TEMP/axiomgram/TMessagesProj/build/outputs/apk/debug" -type f -name '*.apk' -print -quit)
