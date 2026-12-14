@@ -1,0 +1,31 @@
+#!/usr/bin/env python3
+from pathlib import Path
+import json,zipfile,urllib.request,hashlib,sys,shutil
+CI=Path(__file__).resolve().parent;repo=CI.parent;lock=json.loads((CI/'lock.json').read_text());dest=Path(sys.argv[1]).resolve()
+if dest.exists() and any(dest.iterdir()): raise SystemExit('Destination must be empty')
+dest.mkdir(parents=True,exist_ok=True)
+archive=dest.parent/'axiom-upstream.zip'
+url='https://codeload.github.com/exteraless/exteraless/zip/'+lock['upstream_commit']
+with urllib.request.urlopen(url,timeout=180) as r,archive.open('wb') as f:shutil.copyfileobj(r,f)
+def verify(path,expected):
+    with path.open('rb') as f: actual=hashlib.file_digest(f,'sha256').hexdigest()
+    if actual!=expected:raise SystemExit('SHA256 mismatch: '+str(path))
+verify(archive,lock['upstream_archive_sha256']);verify(CI/'axiom-overlay.zip',lock['overlay_sha256'])
+def extract(path,strip_root=False):
+    with zipfile.ZipFile(path) as z:
+        if z.testzip() is not None: raise SystemExit('ZIP CRC failed')
+        for i in z.infolist():
+            if i.is_dir():continue
+            name=i.filename.split('/',1)[1] if strip_root else i.filename
+            target=(dest/name).resolve()
+            if not target.is_relative_to(dest):raise SystemExit('Unsafe archive path')
+            target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(z.read(i))
+            mode=(i.external_attr>>16)&0o777
+            if mode:target.chmod(mode)
+extract(archive,True);extract(CI/'axiom-overlay.zip');archive.unlink()
+# Export before installing dependencies or creating any private build configuration.
+out=repo/'output';out.mkdir(exist_ok=True)
+with zipfile.ZipFile(out/'Axiomgram-1273-source.zip','w',zipfile.ZIP_DEFLATED,compresslevel=6) as z:
+    for p in sorted(dest.rglob('*')):
+        if p.is_file():z.write(p,'Axiomgram-1273/'+p.relative_to(dest).as_posix())
+print('Verified pinned source and overlay materialized:',dest)

@@ -1,7 +1,7 @@
-# Axiomgram
+# Axiomgram reproducible build
 
-Custom Axiomgram UI and runtime fixes on pinned Exteraless 13.4.6.
+The workflow downloads pinned Exteraless 13.4.6, verifies archive and overlay checksums, restores the custom UI/fixes and exact dependencies, builds fresh arm64 native libraries, checks APK metadata/signing and publishes a GitHub test pre-release on success. The complete core source export (with pinned dependency bootstrap) is included in releases.
 
-GitHub Actions will restore the verified upstream and source overlay, build fresh native libraries and publish successful APKs as test pre-releases with the generated source bundle.
+Push this folder's contents to the repository main branch, including the hidden .github folder, to start a build. workflow_dispatch supports manual reruns. Optional repository secrets: TELEGRAM_APP_ID, TELEGRAM_APP_HASH; for original signing, RELEASE_KEYSTORE (base64), KEYSTORE_PASS, ALIAS_NAME and ALIAS_PASS. Secrets are never included in the source export. No donor APK libraries are used. An obsolete, unused old wallet static archive is omitted from the overlay.
 
-Android runtime and prolonged-use verification remain required. Debug signatures cannot update an installation signed with another certificate.
+Source runtime verification remains pending; see the generated source docs. Without the original signing key, output is debug signed. Repository write access and workflow permission are required to upload this setup through an integration.

@@ -1,0 +1,93 @@
+name: Build Axiomgram APK and publish test release
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/build-apk.yml', 'ci/**']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: axiomgram-apk-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      NATIVE_TARGET: arm64-v8a
+      CMAKE_BUILD_PARALLEL_LEVEL: '2'
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Free hosted-runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android/sdk/ndk
+          df -h
+      - uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.11'
+      - name: Install native build prerequisites
+        run: sudo apt-get update && sudo apt-get install -y nasm ninja-build cmake build-essential perl git
+      - name: Materialize verified source and custom UI
+        run: python ci/materialize.py "$RUNNER_TEMP/axiomgram"
+      - name: Restore exact dependency commits
+        working-directory: ${{ runner.temp }}/axiomgram
+        run: python Tools/fetch_pinned_dependencies.py
+      - name: Install Android packages
+        run: |
+          sdkmanager "platform-tools" "platforms;android-37" "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "ndk;28.2.13676358" "cmake;3.31.6"
+      - name: Configure private build inputs
+        env:
+          TELEGRAM_APP_ID: ${{ secrets.TELEGRAM_APP_ID }}
+          TELEGRAM_APP_HASH: ${{ secrets.TELEGRAM_APP_HASH }}
+          RELEASE_KEYSTORE: ${{ secrets.RELEASE_KEYSTORE }}
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+          ALIAS_NAME: ${{ secrets.ALIAS_NAME }}
+          ALIAS_PASS: ${{ secrets.ALIAS_PASS }}
+        run: |
+          python - <<'PYCONFIG'
+          import os,pathlib,base64
+          p=pathlib.Path(os.environ['RUNNER_TEMP'])/'axiomgram'
+          data={'sdk.dir':os.environ['ANDROID_HOME'],'CHAQUOPY_BUILD_PYTHON':os.environ['pythonLocation']+'/bin/python'}
+          for key in ['TELEGRAM_APP_ID','TELEGRAM_APP_HASH','KEYSTORE_PASS','ALIAS_NAME','ALIAS_PASS']:
+              if os.environ.get(key):data[key]=os.environ[key]
+          for value in data.values():
+              if '\n' in value or '\r' in value:raise SystemExit('Invalid build input')
+          (p/'local.properties').write_text(''.join(k+'='+v.replace('\\','\\\\')+'\n' for k,v in data.items()))
+          if os.environ.get('RELEASE_KEYSTORE'):
+              (p/'TMessagesProj/release.keystore').write_bytes(base64.b64decode(os.environ['RELEASE_KEYSTORE'],validate=True))
+          PYCONFIG
+      - name: Run host regressions
+        working-directory: ${{ runner.temp }}/axiomgram
+        run: python tests/test_axiom_core.py
+      - name: Build fresh native libraries and APK
+        working-directory: ${{ runner.temp }}/axiomgram
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --max-workers=1 --console=plain -Pkotlin.compiler.execution.strategy=in-process '-Dorg.gradle.jvmargs=-Xmx5g -XX:ActiveProcessorCount=2 -XX:+UseG1GC -Dfile.encoding=UTF-8' :TMessagesProj:assembleDebug
+      - name: Verify APK and signing
+        run: |
+          apk=$(find "$RUNNER_TEMP/axiomgram/TMessagesProj/build/outputs/apk/debug" -type f -name '*.apk' -print -quit)
+          test -n "$apk"
+          cp "$apk" output/Axiomgram-1273-arm64-debug.apk
+          python "$RUNNER_TEMP/axiomgram/Tools/check_axiom_apk.py" output/Axiomgram-1273-arm64-debug.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs output/Axiomgram-1273-arm64-debug.apk > output/signature.txt
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging output/Axiomgram-1273-arm64-debug.apk > output/APK-metadata.txt
+          (cd output && sha256sum *.apk *.zip > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: Axiomgram-1273-${{ github.run_number }}
+          path: output/
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Publish successful test build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "axiomgram-1273-ci-${{ github.run_number }}" output/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Axiomgram 13.4.6 / 1273 — test build ${{ github.run_number }}" --prerelease --notes-file ci/release-notes.md
