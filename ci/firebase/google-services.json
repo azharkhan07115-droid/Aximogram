@@ -1,0 +1,40 @@
+{
+  "project_info": {
+    "project_number": "247510834436",
+    "firebase_url": "https://tournament-e7c7c-default-rtdb.firebaseio.com",
+    "project_id": "tournament-e7c7c",
+    "storage_bucket": "tournament-e7c7c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:247510834436:android:5f186a9154dff8b17a8451",
+        "android_client_info": {
+          "package_name": "com.axiomgram.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "247510834436-gc0ir3i22ba9uo962t8127fk42hmdtbc.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDGY4cHj3wLWBy5oADkWAM_WbR4Y1uxbVw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "247510834436-gc0ir3i22ba9uo962t8127fk42hmdtbc.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

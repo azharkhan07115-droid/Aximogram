@@ -23,6 +23,14 @@ def extract(path,strip_root=False):
             mode=(i.external_attr>>16)&0o777
             if mode:target.chmod(mode)
 extract(archive,True);extract(CI/'axiom-overlay.zip');archive.unlink()
+# Use only this app's Firebase registration; remove inherited variant configs.
+firebase = json.loads((CI/'firebase/google-services.json').read_text())
+clients = firebase.get('client', [])
+if len(clients) != 1 or clients[0]['client_info']['android_client_info']['package_name'] != 'com.axiomgram.app':
+    raise SystemExit('Firebase configuration must contain only com.axiomgram.app')
+for inherited in (dest/'TMessagesProj').rglob('google-services.json'):
+    inherited.unlink()
+(dest/'TMessagesProj/google-services.json').write_text(json.dumps(firebase, indent=2)+'\n')
 # Export before installing dependencies or creating any private build configuration.
 out=repo/'output';out.mkdir(exist_ok=True)
 with zipfile.ZipFile(out/'Axiomgram-1273-source.zip','w',zipfile.ZIP_DEFLATED,compresslevel=6) as z:
