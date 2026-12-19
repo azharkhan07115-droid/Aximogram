@@ -1,0 +1,363 @@
+--- a/TMessagesProj/src/main/java/tw/nekomimi/nekogram/config/ConfigItem.java
++++ b/TMessagesProj/src/main/java/tw/nekomimi/nekogram/config/ConfigItem.java
+@@ -37,11 +37,12 @@
+         // Preferences can override these initial values on load.
+         this.defaultValue = switch (key) {
+             case "sendReadMessagePackets", "sendReadStoriesPackets", "sendOnlinePackets", "sendUploadProgress",
+-                    "sendOfflinePacketAfterOnline", "showGhostInDrawer", "showGhostModeStatus",
++                    "markReadAfterSend", "localPremium" -> Boolean.FALSE;
++            case "sendOfflinePacketAfterOnline", "showGhostInDrawer", "showGhostModeStatus",
+                     "GhostScheduledSend", "disableChoosingSticker", "ignoreContentRestrictions",
+                     "ForwardProtectedAsCopy", "EnableSaveEditsHistory",
+                     "MessageSavingSaveMedia", "SaveLocalLastSeen", "OEAyuSaveReadDate",
+-                    "ReplyToDeletedAsQuote", "localPremium" -> Boolean.TRUE;
++                    "ReplyToDeletedAsQuote" -> Boolean.TRUE;
+             default -> defaultValue;
+         };
+         this.value = this.defaultValue;
+--- a/TMessagesProj/src/main/java/tw/nekomimi/nekogram/NekoConfig.java
++++ b/TMessagesProj/src/main/java/tw/nekomimi/nekogram/NekoConfig.java
+@@ -233,6 +233,18 @@
+                 return;
+             }
+             app.exteraless.config.LegacyDefaults.pin(getPreferences());
++            // Apply the requested profile once on upgrade. Subsequent user changes survive.
++            if (!getPreferences().getBoolean("axiomGhostDefaults1277", false)) {
++                getPreferences().edit()
++                    .putBoolean("sendReadMessagePackets", false)
++                    .putBoolean("sendReadStoriesPackets", false)
++                    .putBoolean("sendOnlinePackets", false)
++                    .putBoolean("sendUploadProgress", false)
++                    .putBoolean("markReadAfterSend", false)
++                    .putBoolean("sendOfflinePacketAfterOnline", true)
++                    .putBoolean("localPremium", false)
++                    .putBoolean("axiomGhostDefaults1277", true).apply();
++            }
+             for (int i = 0; i < configs.size(); i++) {
+                 ConfigItem o = configs.get(i);
+ 
+--- a/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraSettingsActivity.java
++++ b/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraSettingsActivity.java
+@@ -38,7 +38,6 @@
+     private int pluginsRow;
+     private int otherRow;
+     private int controlRow;
+-    private int featuresRow;
+     private int categoriesDividerRow;
+ 
+     @Override
+@@ -48,7 +47,6 @@
+         aboutRow = addRow("about");
+ 
+         categoriesHeaderRow = addRow("categoriesHeader");
+-        featuresRow = addRow("axiomFeatures");
+         generalRow = addRow("general");
+         appearanceRow = addRow("appearance");
+         chatsRow = addRow("chats");
+@@ -165,9 +163,7 @@
+ 
+     @Override
+     protected void onItemClick(View view, int position, float x, float y) {
+-        if (position == featuresRow) {
+-            app.exteraless.status.AxiomFeatureSettings.show(getParentActivity());
+-        } else if (position == controlRow) {
++        if (position == controlRow) {
+             app.exteraless.status.AxiomControlClient.showConnectionSettings(getParentActivity());
+         } else if (position == generalRow) {
+             presentFragment(new OpenExteraGeneralActivity());
+@@ -215,9 +211,7 @@
+                 }
+                 case TYPE_TEXT: {
+                     TextCell cell = (TextCell) holder.itemView;
+-                    if (position == featuresRow) {
+-                        cell.setTextAndIcon("Axiomgram features & build", R.drawable.msg_settings_old, true);
+-                    } else if (position == controlRow) {
++                    if (position == controlRow) {
+                         cell.setTextAndIcon("Control Center connection", R.drawable.cloud_sync, false);
+                     } else if (position == generalRow) {
+                         cell.setTextAndIcon(getString(R.string.OpenExteraGeneral), R.drawable.msg_media, true);
+--- a/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraOtherActivity.java
++++ b/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraOtherActivity.java
+@@ -75,7 +75,6 @@
+     private int feedDividerRow;
+ 
+     private int experimentalHeaderRow;
+-    private int localPremiumRow;
+     private int noBlurMediaRow;
+     private int crashReportsRow;
+     private int contentCaptureRow;
+@@ -109,7 +108,6 @@
+         feedDividerRow = addRow();
+ 
+         experimentalHeaderRow = addRow("experimentalHeader");
+-        localPremiumRow = addRow("localPremium");
+         noBlurMediaRow = addRow("noBlurMedia");
+         crashReportsRow = addRow("crashReports");
+         contentCaptureRow = addRow("contentCapture");
+@@ -161,10 +159,6 @@
+             openEtgFilePicker();
+         } else if (position == feedRow) {
+             presentFragment(new FeedChannelsActivity());
+-        } else if (position == localPremiumRow) {
+-            toggleCheck(view, NekoConfig.localPremium);
+-            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.mainUserInfoChanged);
+-            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
+         } else if (position == noBlurMediaRow) {
+             toggleCheck(view, GeneralConfig.noBlurMedia);
+             if (getParentLayout() != null) {
+@@ -355,11 +349,7 @@
+                 case TYPE_CHECK: {
+                     TextCheckCell cell = (TextCheckCell) holder.itemView;
+                     cell.setEnabled(true, null);
+-                    if (position == localPremiumRow) {
+-                        cell.setTextAndValueAndCheck(getString(R.string.localPremium),
+-                                getString(R.string.OELocalPremiumInfo), NekoConfig.localPremium.Bool(), true, true);
+-                        cell.setIcon(R.drawable.msg_fave);
+-                    } else if (position == noBlurMediaRow) {
++                    if (position == noBlurMediaRow) {
+                         cell.setTextAndValueAndCheck(getString(R.string.OEGeneralNoBlurMedia),
+                                 getString(R.string.OEGeneralNoBlurMediaInfo), GeneralConfig.noBlurMedia(), true, true);
+                         cell.setIcon(R.drawable.msg_spoiler_off);
+--- a/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
+@@ -1123,8 +1123,6 @@
+         items.add(UItem.asShadow(null));
+ 
+         items.add(SettingCell.Factory.of(-1, 0xFF214F86, 0xFF142C54, R.drawable.axiomgram_launcher_foreground, LocaleController.getAppName()));
+-        items.add(SettingCell.Factory.of(32, 0xFF214F86, 0xFF142C54, R.drawable.msg_settings_old, "Axiomgram features & build"));
+-        items.add(SettingCell.Factory.of(29, 0xFF214F86, 0xFF142C54, R.drawable.msg_palette, getString(R.string.AxiomLocalPremium)));
+         items.add(SettingCell.Factory.of(31, IconBackgroundColors.RED.top, IconBackgroundColors.RED.bottom, R.drawable.msg_delete, getString(R.string.AxiomGramOwnTrash)));
+         items.add(SettingCell.Factory.of(30, IconBackgroundColors.RED.top, IconBackgroundColors.RED.bottom, R.drawable.settings_sounds, getString(R.string.AxiomGramDeviceNotifications)));
+         items.add(SettingCell.Factory.of(9, IconBackgroundColors.ORANGE_DEEP.top, IconBackgroundColors.ORANGE_DEEP.bottom, R.drawable.settings_power, getString(R.string.SettingsPowerSaving)));
+@@ -1344,14 +1342,6 @@
+             }
+             case 28: {
+                 presentSettingFragment(new ThemeActivity(ThemeActivity.THEME_TYPE_BASIC, true));
+-                break;
+-            }
+-            case 32: {
+-                app.exteraless.status.AxiomFeatureSettings.show(getParentActivity());
+-                break;
+-            }
+-            case 29: {
+-                showLocalPremium();
+                 break;
+             }
+             case 31: {
+--- a/TMessagesProj/src/main/java/app/exteraless/plugins/ui/PluginsActivity.java
++++ b/TMessagesProj/src/main/java/app/exteraless/plugins/ui/PluginsActivity.java
+@@ -378,7 +378,7 @@
+         List<Plugin> visible = visiblePlugins();
+         if (visible.isEmpty()) {
+             CharSequence hint = TextUtils.isEmpty(searchQuery)
+-                    ? withUsernameLink(getString(R.string.PluginsEmptyHint))
++                    ? "Plugin is temporary unavailable"
+                     : getString(R.string.PluginsNotFound);
+             emptyCell.setState(engineEnabled, hint, listView != null);
+             items.add(PluginUiItem.fullscreen(emptyCell, dp(74), true));
+--- a/TMessagesProj/src/main/java/org/telegram/ui/CallStudio.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/CallStudio.java
+@@ -46,7 +46,7 @@
+     private volatile boolean videoSound = true;
+     private volatile int effect;
+     private volatile Clip clip;
+-    private int phase;
++    private int phase, previousEffect = -1;
+     private final short[] delay = new short[8192];
+     private CallStudio(Activity activity, View mic, VoIPService owner) {
+         host = activity;
+@@ -70,7 +70,7 @@
+     private void toast(String s) { Toast.makeText(host,s,Toast.LENGTH_SHORT).show(); }
+     private final Runnable pulse = new Runnable() {
+         public void run() {
+-            if (!blink || current != CallStudio.this) return;
++            if(!blink || !active()) return;
+             icon.setAlpha(service.isMicMute() ? 1f : icon.getAlpha() == 1f ? .45f : 1f);
+             icon.postDelayed(this,450);
+         }
+@@ -149,7 +149,12 @@
+         boolean muted=service.isMicMute();
+         Clip c=clip;
+         int fx=effect;
+-        if(c==null && fx==0)return;
++        if(muted || previousEffect!=fx || c!=null && (!c.video || videoSound)) {
++            if(previousEffect==2) java.util.Arrays.fill(delay,(short)0);
++            phase=0;
++            previousEffect=muted || c!=null && (!c.video || videoSound) ? -1 : fx;
++        }
++        if(!muted && c==null && fx==0)return;
+         b.order(ByteOrder.LITTLE_ENDIAN);
+         for(int i=0;i+2*channels<=b.capacity();i+=2*channels) {
+             short sample=c==null?0:c.next(rate);
+@@ -183,10 +188,10 @@
+         final Runnable monitor=new Runnable(){
+             public void run(){
+                 if(clip!=Clip.this || !playing)return;
+-                if(!active()){stop();return;}
++                if(!active() || (video && service.getVideoState(false)==Instance.VIDEO_STATE_INACTIVE)){stop();return;}
+                 try { position=player.getCurrentPosition(); }
+                 catch(IllegalStateException e){ fail();return; }
+-                icon.postDelayed(this,40);
++                org.telegram.messenger.AndroidUtilities.runOnUIThread(this,40);
+             }
+         };
+         Thread decoder;
+@@ -200,7 +205,10 @@
+                     texture=SurfaceTextureHelper.create("CallFile",VideoCapturerDevice.eglBase.getEglBaseContext());
+                     surface=new Surface(texture.getSurfaceTexture());
+                     player.setSurface(surface);
+-                    player.setOnVideoSizeChangedListener((p,w,h)->{if(clip==this && w>0 && h>0)texture.setTextureSize(w,h);});
++                    player.setOnVideoSizeChangedListener((p,w,h)->{if(clip==this && w>0 && h>0){
++                        double scale=Math.min(1d,1280d/Math.max(w,h));
++                        texture.setTextureSize(Math.max(2,((int)(w*scale))&~1),Math.max(2,((int)(h*scale))&~1));
++                    }});
+                     texture.startListening(frame->{
+                         if(clip!=this)return;
+                         VideoFrame.I420Buffer copy;
+@@ -220,6 +228,7 @@
+                 player.setOnCompletionListener(p->{if(clip==this)stop();});
+                 player.setOnPreparedListener(p->{
+                     if(clip!=this)return;
++                    if(!active()){stop();return;}
+                     try {
+                         decoder=new Thread(()->decode(uri),"CallFileAudio");
+                         decoder.start();
+@@ -232,7 +241,7 @@
+             } catch(Exception e){fail();}
+         }
+         void release(){
+-            playing=false; icon.removeCallbacks(monitor);
++            playing=false; org.telegram.messenger.AndroidUtilities.cancelRunOnUIThread(monitor);
+             if(decoder!=null)decoder.interrupt();
+             clearFrame();
+             safely(player::release);
+@@ -241,9 +250,10 @@
+         }
+         short next(int rate) {
+             if(!playing)return 0;
+-            if(block==null || cursor>=block.length){
+-                block=queue.poll();cursor=0;
+-                if(block==null)return 0;
++            while(block==null || cursor>=block.length){
++                if(block!=null)cursor-=block.length;
++                block=queue.poll();
++                if(block==null){cursor=0;return 0;}
+             }
+             short v=block[cursor];
+             fraction+=sourceRate; cursor+=fraction/rate; fraction%=rate;
+--- a/TMessagesProj/src/main/java/com/radolyn/ayugram/messages/AyuForwardLoader.java
++++ b/TMessagesProj/src/main/java/com/radolyn/ayugram/messages/AyuForwardLoader.java
+@@ -196,12 +196,14 @@
+         if (!pending.containsKey(name)) {
+             return;
+         }
+-        resetTimeout();
+         if (id == NotificationCenter.fileLoaded) {
++            resetTimeout();
+             pending.remove(name);
+             progress.remove(name);
+             update();
+         } else if (id == NotificationCenter.fileLoadFailed) {
++            checkExisting();
++            if (finished || !pending.containsKey(name)) return;
+             finish();
+             if (!cancelled && fragment.getParentActivity() != null) {
+                 BulletinFactory.of(fragment).createErrorBulletin(LocaleController.getString(R.string.OEAyuForwardLoadFailed)).show();
+@@ -210,7 +212,10 @@
+             final long loaded = ((Number) args[1]).longValue();
+             final long totalSize = ((Number) args[2]).longValue();
+             if (totalSize > 0) {
+-                progress.put(name, Math.min(1f, loaded / (float) totalSize));
++                float ratio = Math.min(1f, loaded / (float) totalSize);
++                if (ratio <= progress.getOrDefault(name, 0f)) return;
++                resetTimeout();
++                progress.put(name, ratio);
+                 update();
+             }
+         }
+--- a/TMessagesProj/src/main/java/com/radolyn/ayugram/messages/AyuMessagesController.java
++++ b/TMessagesProj/src/main/java/com/radolyn/ayugram/messages/AyuMessagesController.java
+@@ -306,6 +306,8 @@
+         ArrayList<AyuSavePreferences> accepted = new ArrayList<>(prefsList.size());
+         HashMap<Long, HashMap<Long, ArrayList<Integer>>> idsByDialog = new HashMap<>();
+         for (AyuSavePreferences prefs : prefsList) {
++            if (prefs == null || prefs.getMessage() == null ||
++                    !app.exteraless.status.AxiomAntiDelete.allowedContent(prefs.getDialogId(), prefs.getMessage())) continue;
+             if (!AyuSavePreferences.saveDeletedMessageFor(prefs.getAccountId(), prefs.getDialogId(), prefs.getFromUserId())) {
+                 continue;
+             }
+--- a/TMessagesProj/src/main/java/com/radolyn/ayugram/messages/AyuSavePreferences.java
++++ b/TMessagesProj/src/main/java/com/radolyn/ayugram/messages/AyuSavePreferences.java
+@@ -97,7 +97,7 @@
+             var fromUser = MessagesController.getInstance(accountId).getUser(userId);
+             if (fromUser != null) {
+                 return !fromUser.bot || NaConfig.INSTANCE.getSaveDeletedMessageForBotUser().Bool();
+-            } else {
++            } else if (!NaConfig.INSTANCE.getSaveDeletedMessageForBotUser().Bool()) {
+                 final MessagesStorage messagesStorage = MessagesStorage.getInstance(accountId);
+                 TLRPC.User storedUser = null;
+                 if (Thread.currentThread() == messagesStorage.getStorageQueue()) {
+--- a/TMessagesProj/build.gradle
++++ b/TMessagesProj/build.gradle
+@@ -28,8 +28,8 @@
+ def buildTimestamp = System.getenv('BUILD_TIMESTAMP') ?: '0'
+ def commitId = System.getenv('COMMIT_ID')
+ def shortCommit = commitId?.take(7) ?: ''
+-def verName = "${APP_VERSION_NAME}-Axiomgram.1.1.7"
+-def verCode = 1276
++def verName = "${APP_VERSION_NAME}-Axiomgram.1.1.8"
++def verCode = 1277
+ 
+ def officialVer = APP_VERSION_NAME
+ def officialCode = APP_VERSION_CODE
+--- a/Tools/check_axiom_apk.py
++++ b/Tools/check_axiom_apk.py
+@@ -4,7 +4,7 @@
+ apk=pathlib.Path(sys.argv[1]);sdk=pathlib.Path(os.environ.get('ANDROID_HOME',os.environ.get('ANDROID_SDK_ROOT','')))
+ aapt=sdk/'build-tools/36.0.0/aapt2'
+ badging=subprocess.check_output([str(aapt),'dump','badging',str(apk)],text=True)
+-assert "package: name='com.axiomgram.app' versionCode='1276' versionName='13.4.6-Axiomgram.1.1.7'" in badging
++assert "package: name='com.axiomgram.app' versionCode='1277' versionName='13.4.6-Axiomgram.1.1.8'" in badging
+ with zipfile.ZipFile(apk) as z:
+     assert z.testzip() is None
+     names=z.namelist();assert 'classes.dex' in names
+--- a/TMessagesProj/build.gradle
++++ b/TMessagesProj/build.gradle
+@@ -510,7 +510,7 @@
+ // Fail before native compilation if another dependency reintroduces overlapping Protobuf providers.
+ tasks.register('writeAxiomProtobufArtifacts') {
+     doLast {
+-        def cfg = configurations.getByName('debugRuntimeClasspath')
++        def cfg = configurations.getByName('releaseRuntimeClasspath')
+         def modules = cfg.incoming.resolutionResult.allComponents.collect { it.id }.findAll {
+             it instanceof org.gradle.api.artifacts.component.ModuleComponentIdentifier
+         }
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java
+@@ -355,7 +355,25 @@
+         SharedPrefsHelper.init(applicationContext);
+         app.exteraless.status.AxiomDiagnostics.initialize(applicationContext);
+         Utilities.globalQueue.postRunnable(app.exteraless.crash.CrashLog::reportOutOfMemory);
+-        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) { //TODO improve account
++        // Avoid serial XML loads for unused slots on cold start. Keep the original
++        // path for account zero (which selects the account), existing XML/backups,
++        // the selected slot and the next login slot. Fall back on any listing error.
++        java.util.Set<String> preferenceFiles = null;
++        try {
++            java.io.File prefs = new java.io.File(applicationContext.getApplicationInfo().dataDir, "shared_prefs");
++            String[] names = prefs.list();
++            if (names != null) preferenceFiles = new java.util.HashSet<>(java.util.Arrays.asList(names));
++        } catch (SecurityException ignored) {
++            // A restricted or nonstandard storage layout must not hide existing users.
++        }
++        boolean spareLoaded = false;
++        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
++            if (a != 0 && a != UserConfig.selectedAccount && preferenceFiles != null &&
++                    !preferenceFiles.contains("userconfig" + a + ".xml") &&
++                    !preferenceFiles.contains("userconfig" + a + ".xml.bak")) {
++                if (spareLoaded) continue;
++                spareLoaded = true;
++            }
+             UserConfig.getInstance(a).loadConfig();
+             if (a != UserConfig.selectedAccount && !UserConfig.getInstance(a).isClientActivated()) continue;
+             MessagesController.getInstance(a);
