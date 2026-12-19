@@ -33,6 +33,28 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Verify release signing secrets before building
+        env:
+          RELEASE_KEYSTORE: ${{ secrets.RELEASE_KEYSTORE }}
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+          ALIAS_NAME: ${{ secrets.ALIAS_NAME }}
+          ALIAS_PASS: ${{ secrets.ALIAS_PASS }}
+        run: |
+          python3 - <<'PY'
+          import base64, os, pathlib, subprocess, tempfile
+          for key in ('RELEASE_KEYSTORE','KEYSTORE_PASS','ALIAS_NAME','ALIAS_PASS'):
+              if not os.environ.get(key):
+                  raise SystemExit('Missing Actions secret: '+key)
+          with tempfile.TemporaryDirectory() as folder:
+              store = pathlib.Path(folder)/'release.keystore'
+              store.write_bytes(base64.b64decode(os.environ['RELEASE_KEYSTORE'],validate=True))
+              check = subprocess.run(['keytool','-certreq','-keystore',str(store),
+                  '-alias',os.environ['ALIAS_NAME'],'-storepass:env','KEYSTORE_PASS',
+                  '-keypass:env','ALIAS_PASS'],stdin=subprocess.DEVNULL,capture_output=True,timeout=30)
+              if check.returncode:
+                  raise SystemExit('Release key check failed. Check keystore, alias and passwords.')
+          print('Release private key and alias verified.')
+          PY
       - uses: actions/setup-python@v7.1.0
         with:
           python-version: '3.11'
