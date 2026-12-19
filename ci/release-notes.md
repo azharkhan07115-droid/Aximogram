@@ -1,3 +1,3 @@
-Axiomgram 1.1.9 (1278) • ARM64 release
+Axiomgram 1.1.10 (1279) • ARM32 + ARM64 release
 
-Group calls: local sound monitoring, automatic video track setup after confirmation, and playback feedback. Unmute to share sound. The live microphone returns after playback. An already active camera resumes after the clip. Remote playback needs device testing.
+One APK for armeabi-v7a and arm64-v8a. Both ABI directories and ELF headers are checked before publication. Android 8.1 startup remains to be verified on device. Previous releases are retained.

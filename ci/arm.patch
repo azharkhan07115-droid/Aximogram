@@ -1,0 +1,56 @@
+--- a/TMessagesProj/build.gradle
++++ b/TMessagesProj/build.gradle
+@@ -28,8 +28,8 @@
+ def buildTimestamp = System.getenv('BUILD_TIMESTAMP') ?: '0'
+ def commitId = System.getenv('COMMIT_ID')
+ def shortCommit = commitId?.take(7) ?: ''
+-def verName = "${APP_VERSION_NAME}-Axiomgram.1.1.9"
+-def verCode = 1278
++def verName = "${APP_VERSION_NAME}-Axiomgram.1.1.10"
++def verCode = 1279
+ 
+ def officialVer = APP_VERSION_NAME
+ def officialCode = APP_VERSION_CODE
+@@ -109,11 +109,13 @@
+         }
+     }
+ 
+-    // Current upstream native sources support the two 64-bit ABIs.
+-    def allAbis = ['arm64-v8a', 'x86_64']
++    // The arm pair is built in one APK. Keep x86_64 available separately.
++    def allAbis = ['arm64-v8a', 'armeabi-v7a', 'x86_64']
+     def targetAbis
+     if (nativeTarget == 'SKIP') {
+         targetAbis = ['arm64-v8a']
++    } else if (nativeTarget == 'arm-pair') {
++        targetAbis = ['armeabi-v7a', 'arm64-v8a']
+     } else if (nativeTarget.isBlank() || nativeTarget == 'universal') {
+         targetAbis = allAbis
+     } else if (allAbis.contains(nativeTarget)) {
+--- a/Tools/check_axiom_apk.py
++++ b/Tools/check_axiom_apk.py
+@@ -4,19 +4,20 @@
+ apk=pathlib.Path(sys.argv[1]);sdk=pathlib.Path(os.environ.get('ANDROID_HOME',os.environ.get('ANDROID_SDK_ROOT','')))
+ aapt=sdk/'build-tools/36.0.0/aapt2'
+ badging=subprocess.check_output([str(aapt),'dump','badging',str(apk)],text=True)
+-assert "package: name='com.axiomgram.app' versionCode='1278' versionName='13.4.6-Axiomgram.1.1.9'" in badging
++assert "package: name='com.axiomgram.app' versionCode='1279' versionName='13.4.6-Axiomgram.1.1.10'" in badging
+ with zipfile.ZipFile(apk) as z:
+     assert z.testzip() is None
+     names=z.namelist();assert 'classes.dex' in names
+     abis={n.split('/')[1] for n in names if n.startswith('lib/') and n.endswith('.so')}
+-    assert abis and abis <= {'arm64-v8a','x86_64'},abis
++    assert abis == {'armeabi-v7a','arm64-v8a'},abis
+     for abi in abis:
+         libs=[n for n in names if n.startswith('lib/'+abi+'/')]
+         assert any(re.search(r'/libtmessages\.\d+\.so$',n) for n in libs),libs
+         assert 'lib/'+abi+'/libtwidget.so' in libs
+         assert 'lib/'+abi+'/libchaquopy_java.so' in libs
+         for n in libs:
+-            b=z.read(n);assert b[:5]==b'\x7fELF\x02',n
+-            assert int.from_bytes(b[18:20],'little') == (183 if abi=='arm64-v8a' else 62),n
++            with z.open(n) as entry: b=entry.read(20)
++            assert b[:4]==b'\x7fELF' and b[4]==(2 if abi=='arm64-v8a' else 1) and b[5]==1,n
++            assert int.from_bytes(b[18:20],'little') == (183 if abi=='arm64-v8a' else 40),n
+     assert any('bootstrap' in n and n.startswith('assets/chaquopy/') for n in names)
+ print('APK structure and metadata PASS:',apk)
