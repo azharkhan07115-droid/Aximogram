@@ -1,0 +1,192 @@
+--- a/TMessagesProj/src/main/java/org/telegram/ui/CallStudio.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/CallStudio.java
+@@ -88,13 +88,18 @@
+                 .setSingleChoiceItems(options,effect,(d,i)->{ effect=i; save(); d.dismiss(); }).show();
+         } else if (id == 813) {
+             videoSound = !videoSound; save();
++            Clip c=clip;
++            if(c!=null && c.video) safely(c::volume);
+             toast(videoSound ? "Video sound on" : "Video sound off");
+         } else if (id == 816) {
+             stop();
+         } else {
+             pendingVideo = id == 815;
+-            if (pendingVideo && service.getVideoState(false) != Instance.VIDEO_STATE_ACTIVE) {
+-                toast("Enable camera before sharing video"); return;
++            if (pendingVideo && host.checkSelfPermission(android.Manifest.permission.CAMERA)
++                    != android.content.pm.PackageManager.PERMISSION_GRANTED) {
++                host.requestPermissions(new String[]{android.Manifest.permission.CAMERA},104);
++                toast("After granting permission, select Play Local Video again");
++                return;
+             }
+             picking = true;
+             try {
+@@ -113,12 +118,12 @@
+             Uri uri=data.getData();
+             boolean video=s.pendingVideo;
+             new android.app.AlertDialog.Builder(s.host).setTitle("Share with this call?")
+-                .setMessage((video ? "Video replaces the camera feed. Camera returns when playback ends. " : "") +
+-                    "File sound replaces your mic while unmuted. Live mic returns when file sound is off or playback ends. Stop from the call menu.")
++                .setMessage((video ? "Uses the camera track. If already live, your camera returns after playback. Otherwise the track stops automatically. " : "") +
++                    "You hear playback locally. Unmute to send file sound instead of your mic. Your live mic returns after playback. Stop in the call menu.")
+                 .setPositiveButton("Share",(d,i)->{
+                     if (!s.active()) return;
+-                    if(video && s.service.getVideoState(false)!=Instance.VIDEO_STATE_ACTIVE) {
+-                        s.toast("Camera is no longer active"); return;
++                    if(video && s.service.getVideoState(true)==Instance.VIDEO_STATE_ACTIVE) {
++                        s.toast("Stop screen sharing first"); return;
+                     }
+                     s.stop();
+                     try {
+@@ -132,15 +137,19 @@
+     public static void close() {
+         CallStudio s=current;
+         if (s==null) return;
++        s.stop();
+         current=null;
+         WebRtcAudioRecord.callProcessor=null;
+         s.icon.removeCallbacks(s.pulse);
+         s.icon.setAlpha(1f);
+-        s.stop();
+     }
+     private void stop() {
+         Clip c=clip;
+         if(c==null)return;
++        if(c.openedTrack && service==VoIPService.getSharedInstance()) {
++            c.openedTrack=false;
++            safely(()->service.setVideoState(false,Instance.VIDEO_STATE_INACTIVE));
++        }
+         clip=null;
+         c.release();
+     }
+@@ -178,6 +187,13 @@
+     }
+     private final class Clip {
+         final boolean video;
++        boolean openedTrack;
++        volatile boolean sentFrame, audioRead;
++        boolean warned;
++        void volume() {
++            float level=video && !videoSound ? 0f : 1f;
++            player.setVolume(level,level);
++        }
+         final MediaPlayer player=new MediaPlayer();
+         SurfaceTextureHelper texture;
+         Surface surface;
+@@ -191,6 +207,12 @@
+                 if(!active() || (video && service.getVideoState(false)==Instance.VIDEO_STATE_INACTIVE)){stop();return;}
+                 try { position=player.getCurrentPosition(); }
+                 catch(IllegalStateException e){ fail();return; }
++                if(position>4000 && video && !sentFrame){
++                    stop();toast("No video frames. Check camera access and call video permissions.");return;
++                }
++                if(position>3000 && !warned && !audioRead && !service.isMicMute() && (!video || videoSound)){
++                    warned=true;toast("Playing locally • No call audio input detected");
++                }
+                 org.telegram.messenger.AndroidUtilities.runOnUIThread(this,40);
+             }
+         };
+@@ -202,7 +224,7 @@
+         void start(Uri uri) {
+             try {
+                 if(video) {
+-                    texture=SurfaceTextureHelper.create("CallFile",VideoCapturerDevice.eglBase.getEglBaseContext());
++                    texture=SurfaceTextureHelper.create("CallFile",VideoCapturerDevice.getEglBase().getEglBaseContext());
+                     surface=new Surface(texture.getSurfaceTexture());
+                     player.setSurface(surface);
+                     player.setOnVideoSizeChangedListener((p,w,h)->{if(clip==this && w>0 && h>0){
+@@ -222,7 +244,10 @@
+                         }
+                     });
+                 }
+-                player.setVolume(0,0);
++                player.setAudioAttributes(new android.media.AudioAttributes.Builder()
++                    .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
++                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build());
++                volume();
+                 player.setDataSource(host,uri);
+                 player.setOnErrorListener((p,w,e)->{fail();return true;});
+                 player.setOnCompletionListener(p->{if(clip==this)stop();});
+@@ -230,11 +255,23 @@
+                     if(clip!=this)return;
+                     if(!active()){stop();return;}
+                     try {
++                        if(video && service.getVideoState(false)!=Instance.VIDEO_STATE_ACTIVE){
++                            if(host.checkSelfPermission(android.Manifest.permission.CAMERA)
++                                    != android.content.pm.PackageManager.PERMISSION_GRANTED) { fail(); return; }
++                            openedTrack=true;
++                            service.createCaptureDevice(false);
++                            service.setupCaptureDevice(false,!service.isMicMute());
++                            if(service.getVideoState(false)!=Instance.VIDEO_STATE_ACTIVE){
++                                stop();toast("Video track unavailable in this call");return;
++                            }
++                        }
++                        volume();
+                         decoder=new Thread(()->decode(uri),"CallFileAudio");
+                         decoder.start();
+                         p.start();
+                         playing=true; monitor.run();
+-                        toast("Sharing file • Stop in call menu");
++                        toast(service.isMicMute() ? "Playing locally • Unmute to share sound" :
++                            video && !videoSound ? "Sharing video • File sound off" : "Playing file • Stop in call menu");
+                     } catch(RuntimeException e){fail();}
+                 });
+                 player.prepareAsync();
+@@ -255,6 +292,7 @@
+                 block=queue.poll();
+                 if(block==null){cursor=0;return 0;}
+             }
++            if(!audioRead && !service.isMicMute())audioRead=true;
+             short v=block[cursor];
+             fraction+=sourceRate; cursor+=fraction/rate; fraction%=rate;
+             return v;
+@@ -322,7 +360,13 @@
+         replacement=null;
+     }
+     public static synchronized boolean share(org.webrtc.CapturerObserver target,long time) {
+-        if(replacement==null || current==null || current.service!=VoIPService.getSharedInstance())return false;
++        CallStudio owner=current;
++        if(owner==null || owner.service!=VoIPService.getSharedInstance())return false;
++        Clip c=owner.clip;
++        if(c==null || !c.video)return false;
++        // Suppress live camera frames while waiting for the first decoded frame.
++        if(replacement==null)return true;
++        c.sentFrame=true;
+         target.onFrameCaptured(new VideoFrame(replacement,0,time));
+         return true;
+     }
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/voip/VoIPService.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/voip/VoIPService.java
+@@ -3348,7 +3348,7 @@
+ 					}
+ 					broadcastUnknownParticipants(taskPtr, unknown);
+ 				});
+-			}, conference != null, groupCall != null && groupCall.call != null && groupCall.call.rtmp_stream ? CallAudioDevice.getMediaMode() : CallAudioDevice.getMode(currentAccount), GroupCallEngine.isReference(currentAccount),
++			}, conference != null, groupCall != null ? CallAudioDevice.getMediaMode() : CallAudioDevice.getMode(currentAccount), GroupCallEngine.isReference(currentAccount),
+ 				type == CAPTURE_DEVICE_SCREEN ? OpusDred.GroupSettings.NONE : OpusDred.forGroupCall(currentAccount));
+ 			tgVoip[type].setOnStateUpdatedListener((state, inTransition) -> updateConnectionState(type, state, inTransition));
+ 			if (type == CAPTURE_DEVICE_CAMERA) {
+--- a/TMessagesProj/build.gradle
++++ b/TMessagesProj/build.gradle
+@@ -28,8 +28,8 @@
+ def buildTimestamp = System.getenv('BUILD_TIMESTAMP') ?: '0'
+ def commitId = System.getenv('COMMIT_ID')
+ def shortCommit = commitId?.take(7) ?: ''
+-def verName = "${APP_VERSION_NAME}-Axiomgram.1.1.8"
+-def verCode = 1277
++def verName = "${APP_VERSION_NAME}-Axiomgram.1.1.9"
++def verCode = 1278
+ 
+ def officialVer = APP_VERSION_NAME
+ def officialCode = APP_VERSION_CODE
+--- a/Tools/check_axiom_apk.py
++++ b/Tools/check_axiom_apk.py
+@@ -4,7 +4,7 @@
+ apk=pathlib.Path(sys.argv[1]);sdk=pathlib.Path(os.environ.get('ANDROID_HOME',os.environ.get('ANDROID_SDK_ROOT','')))
+ aapt=sdk/'build-tools/36.0.0/aapt2'
+ badging=subprocess.check_output([str(aapt),'dump','badging',str(apk)],text=True)
+-assert "package: name='com.axiomgram.app' versionCode='1277' versionName='13.4.6-Axiomgram.1.1.8'" in badging
++assert "package: name='com.axiomgram.app' versionCode='1278' versionName='13.4.6-Axiomgram.1.1.9'" in badging
+ with zipfile.ZipFile(apk) as z:
+     assert z.testzip() is None
+     names=z.namelist();assert 'classes.dex' in names
