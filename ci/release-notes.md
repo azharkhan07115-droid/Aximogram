@@ -1,3 +1,5 @@
-Axiomgram 1.1.10 (1279) • ARM32 + ARM64 release
+Axiomgram 13.4.6-Axiomgram.1.1.11 (1280) • Signed ARM32 + ARM64 release
 
-One APK for armeabi-v7a and arm64-v8a. Both ABI directories and ELF headers are checked before publication. Android 8.1 startup remains to be verified on device. Previous releases are retained.
+Fixes the startup exception reproduced on build 12 in Firebase Performance AppStartTrace. Keeps the Protobuf fields used through reflection and checks TraceMetric.isAuto_ in the final APK before publishing. The account-loading changes and app settings are unchanged.
+
+The separate Check signed APK startup workflow tests this release on an Android 11 emulator after publication. Physical device verification is pending.

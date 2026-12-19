@@ -1,14 +1,11 @@
 name: Check signed APK startup
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/startup-check.yml']
   workflow_dispatch:
     inputs:
       tag:
         description: Release tag
         required: true
-        default: axiomgram-1279-ci-12
+        default: axiomgram-1280-ci-13
   workflow_run:
     workflows: ['Build Axiomgram APK and publish signed release']
     types: [completed]
@@ -18,6 +15,12 @@ permissions:
 jobs:
   launch:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, armeabi-v7a]
+    env:
+      TEST_ABI: ${{ matrix.abi }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -47,19 +50,23 @@ jobs:
           app=com.axiomgram.app
           abis=$(adb shell getprop ro.product.cpu.abilist)
           echo "Device ABIs $abis"
-          [[ "$abis" == *arm* ]] || { echo 'ARM translation unavailable on emulator'; exit 2; }
-          adb install -r -g app.apk
+          [[ ",$abis," == *",$TEST_ABI,"* ]] || { echo 'ARM translation unavailable on emulator'; exit 2; }
+          adb install -r --abi "$TEST_ABI" app.apk
+          adb shell dumpsys package "$app" | grep -F "primaryCpuAbi=$TEST_ABI"
           adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "$app" || true
           adb shell dumpsys package "$app" | grep -E "LaunchActivity|ExteralessIcon|primaryCpuAbi|versionName" | head -30
           for launch in 1 2; do
             adb shell am force-stop "$app"
             adb logcat -c
-            adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$app/org.telegram.ui.LaunchActivity" || true
+            entry=org.telegram.messenger.ExteralessIcon
+            if [ "$launch" = 2 ]; then entry=org.telegram.ui.LaunchActivity; fi
+            adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$app/$entry" || true
             sleep 12
             adb logcat -b crash -d | head -150
             adb logcat -d | grep -E "axiomgram|FATAL|UnsatisfiedLinkError|AndroidRuntime|ExceptionInInitializer|NoSuchMethod|NoClassDefFound|Caused by:" | tail -120 || true
             adb logcat -d -s AndroidRuntime:E linker:E ActivityManager:W DEBUG:F libc:F | tail -100
             adb shell dumpsys window windows | grep -E 'mCurrentFocus|mFocusedApp' || true
+            if adb logcat -b crash -d | grep -F "com.axiomgram.app"; then exit 1; fi
             adb shell pidof "$app" || exit 1
             adb shell dumpsys activity activities | grep -E '(mResumedActivity|topResumedActivity).*com\.axiomgram\.app/' || exit 1
           done

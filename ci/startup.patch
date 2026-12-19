@@ -1,0 +1,76 @@
+--- a/TMessagesProj/build.gradle
++++ b/TMessagesProj/build.gradle
+@@ -28,8 +28,8 @@
+ def buildTimestamp = System.getenv('BUILD_TIMESTAMP') ?: '0'
+ def commitId = System.getenv('COMMIT_ID')
+ def shortCommit = commitId?.take(7) ?: ''
+-def verName = "${APP_VERSION_NAME}-Axiomgram.1.1.10"
+-def verCode = 1279
++def verName = "${APP_VERSION_NAME}-Axiomgram.1.1.11"
++def verCode = 1280
+ 
+ def officialVer = APP_VERSION_NAME
+ def officialCode = APP_VERSION_CODE
+--- a/Tools/check_axiom_apk.py
++++ b/Tools/check_axiom_apk.py
+@@ -1,11 +1,42 @@
+ #!/usr/bin/env python3
+ """Check APK package/version, ZIP integrity and architecture before distribution."""
+-import zipfile,sys,os,subprocess,pathlib,re
++import zipfile,sys,os,subprocess,pathlib,re,tempfile
+ apk=pathlib.Path(sys.argv[1]);sdk=pathlib.Path(os.environ.get('ANDROID_HOME',os.environ.get('ANDROID_SDK_ROOT','')))
+ aapt=sdk/'build-tools/36.0.0/aapt2'
+ badging=subprocess.check_output([str(aapt),'dump','badging',str(apk)],text=True)
+-assert "package: name='com.axiomgram.app' versionCode='1279' versionName='13.4.6-Axiomgram.1.1.10'" in badging
++assert "package: name='com.axiomgram.app' versionCode='1280' versionName='13.4.6-Axiomgram.1.1.11'" in badging
++
++def check_trace_metric(archive):
++    """Inspect the actual R8 output. A string in Protobuf metadata alone is insufficient."""
++    descriptor = "'Lcom/google/firebase/perf/v1/TraceMetric;'"
++    with tempfile.TemporaryDirectory() as directory:
++        dex = pathlib.Path(directory) / 'classes.dex'
++        for name in archive.namelist():
++            if not re.fullmatch(r'classes\d*\.dex', name):
++                continue
++            data = archive.read(name)
++            if b'Lcom/google/firebase/perf/v1/TraceMetric;' not in data:
++                continue
++            dex.write_bytes(data)
++            del data
++            in_trace = False
++            with subprocess.Popen([str(aapt.with_name('dexdump')), str(dex)],
++                                  stdout=subprocess.PIPE, text=True, errors='replace') as proc:
++                try:
++                    for line in proc.stdout:
++                        key, _, value = line.partition(':')
++                        if key.strip() == 'Class descriptor':
++                            in_trace = value.strip() == descriptor
++                        elif in_trace and key.strip() == 'name' and value.strip() == "'isAuto_'":
++                            print('Firebase TraceMetric.isAuto_ present in', name)
++                            return
++                finally:
++                    if proc.poll() is None:
++                        proc.terminate()
++    raise SystemExit('Missing Firebase TraceMetric.isAuto_ in packaged DEX (startup crash)')
++
+ with zipfile.ZipFile(apk) as z:
++    check_trace_metric(z)
+     assert z.testzip() is None
+     names=z.namelist();assert 'classes.dex' in names
+     abis={n.split('/')[1] for n in names if n.startswith('lib/') and n.endswith('.so')}
+--- a/TMessagesProj/proguard-rules.pro
++++ b/TMessagesProj/proguard-rules.pro
+@@ -4,6 +4,13 @@
+     @com.google.android.gms.common.annotation.KeepName *;
+ }
+ -keep class org.telegram.messenger.* { *; }
++
++# AppStartTrace builds these messages via Protobuf field-name reflection.
++# We use protobuf-java instead of javalite, so supply the lite field rules here.
++-keepclassmembers class * extends com.google.protobuf.GeneratedMessageLite {
++    <fields>;
++}
++-keep class com.google.firebase.perf.v1.** { *; }
+ 
+ -keep @interface androidx.annotation.Keep
+ -keep @androidx.annotation.Keep class * { *; }
