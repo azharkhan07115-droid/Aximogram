@@ -48,13 +48,16 @@ jobs:
           abis=$(adb shell getprop ro.product.cpu.abilist)
           echo "Device ABIs $abis"
           [[ "$abis" == *arm* ]] || { echo 'ARM translation unavailable on emulator'; exit 2; }
-          adb install -r app.apk
+          adb install -r -g app.apk
+          adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "$app" || true
+          adb shell dumpsys package "$app" | grep -E "LaunchActivity|ExteralessIcon|primaryCpuAbi|versionName" | head -30
           for launch in 1 2; do
             adb shell am force-stop "$app"
             adb logcat -c
-            adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "$app"
+            adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$app/org.telegram.ui.LaunchActivity" || true
             sleep 12
             adb logcat -b crash -d | head -150
+            adb logcat -d | grep -E "axiomgram|FATAL|UnsatisfiedLinkError|AndroidRuntime|ExceptionInInitializer|NoSuchMethod|NoClassDefFound|Caused by:" | tail -120 || true
             adb logcat -d -s AndroidRuntime:E linker:E ActivityManager:W DEBUG:F libc:F | tail -100
             adb shell dumpsys window windows | grep -E 'mCurrentFocus|mFocusedApp' || true
             adb shell pidof "$app" || exit 1
