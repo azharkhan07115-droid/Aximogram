@@ -1,0 +1,51 @@
+--- a/TMessagesProj/src/main/java/tw/nekomimi/nekogram/config/ConfigItem.java
++++ b/TMessagesProj/src/main/java/tw/nekomimi/nekogram/config/ConfigItem.java
+@@ -39,7 +39,7 @@
+             case "sendReadMessagePackets", "sendReadStoriesPackets", "sendOnlinePackets", "sendUploadProgress",
+                     "markReadAfterSend", "localPremium" -> Boolean.FALSE;
+             case "sendOfflinePacketAfterOnline", "showGhostInDrawer", "showGhostModeStatus",
+-                    "GhostScheduledSend", "disableChoosingSticker", "ignoreContentRestrictions",
++                    "disableChoosingSticker", "ignoreContentRestrictions",
+                     "ForwardProtectedAsCopy", "EnableSaveEditsHistory",
+                     "MessageSavingSaveMedia", "SaveLocalLastSeen", "OEAyuSaveReadDate",
+                     "ReplyToDeletedAsQuote" -> Boolean.TRUE;
+--- a/TMessagesProj/src/main/java/tw/nekomimi/nekogram/NekoConfig.java
++++ b/TMessagesProj/src/main/java/tw/nekomimi/nekogram/NekoConfig.java
+@@ -245,6 +245,13 @@
+                     .putBoolean("localPremium", false)
+                     .putBoolean("axiomGhostDefaults1277", true).apply();
+             }
++            // Reset the old scheduled-send override once, before NaConfig reads nkmrcfg.
++            // Keep later changes from the Ghost Mode screen.
++            if (!getPreferences().getBoolean("axiomImmediateSend1281", false)) {
++                getPreferences().edit()
++                    .putBoolean("GhostScheduledSend", false)
++                    .putBoolean("axiomImmediateSend1281", true).apply();
++            }
+             for (int i = 0; i < configs.size(); i++) {
+                 ConfigItem o = configs.get(i);
+ 
+--- a/TMessagesProj/build.gradle
++++ b/TMessagesProj/build.gradle
+@@ -28,8 +28,8 @@
+ def buildTimestamp = System.getenv('BUILD_TIMESTAMP') ?: '0'
+ def commitId = System.getenv('COMMIT_ID')
+ def shortCommit = commitId?.take(7) ?: ''
+-def verName = "${APP_VERSION_NAME}-Axiomgram.1.1.11"
+-def verCode = 1280
++def verName = "${APP_VERSION_NAME}-Axiomgram.1.1.12"
++def verCode = 1281
+ 
+ def officialVer = APP_VERSION_NAME
+ def officialCode = APP_VERSION_CODE
+--- a/Tools/check_axiom_apk.py
++++ b/Tools/check_axiom_apk.py
+@@ -4,7 +4,7 @@
+ apk=pathlib.Path(sys.argv[1]);sdk=pathlib.Path(os.environ.get('ANDROID_HOME',os.environ.get('ANDROID_SDK_ROOT','')))
+ aapt=sdk/'build-tools/36.0.0/aapt2'
+ badging=subprocess.check_output([str(aapt),'dump','badging',str(apk)],text=True)
+-assert "package: name='com.axiomgram.app' versionCode='1280' versionName='13.4.6-Axiomgram.1.1.11'" in badging
++assert "package: name='com.axiomgram.app' versionCode='1281' versionName='13.4.6-Axiomgram.1.1.12'" in badging
+ 
+ def check_trace_metric(archive):
+     """Inspect the actual R8 output. A string in Protobuf metadata alone is insufficient."""

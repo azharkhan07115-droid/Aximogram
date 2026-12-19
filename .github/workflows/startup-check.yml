@@ -5,7 +5,7 @@ on:
       tag:
         description: Release tag
         required: true
-        default: axiomgram-1280-ci-13
+        default: axiomgram-1281-ci-14
   workflow_run:
     workflows: ['Build Axiomgram APK and publish signed release']
     types: [completed]
@@ -27,7 +27,7 @@ jobs:
       - name: Download the signed release APK
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.tag || 'axiomgram-1279-ci-12' }}
+          TAG: ${{ inputs.tag || 'axiomgram-1281-ci-14' }}
           BUILD: ${{ github.event.workflow_run.run_number }}
         run: |
           set -eu
