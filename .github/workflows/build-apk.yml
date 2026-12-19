@@ -104,15 +104,15 @@ jobs:
         run: |
           apk=$(find "$RUNNER_TEMP/axiomgram/TMessagesProj/build/outputs/apk/debug" -type f -name '*.apk' -print -quit)
           test -n "$apk"
-          cp "$apk" output/Axiomgram-1274-arm64-debug.apk
-          python "$RUNNER_TEMP/axiomgram/Tools/check_axiom_apk.py" output/Axiomgram-1274-arm64-debug.apk
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs output/Axiomgram-1274-arm64-debug.apk > output/signature.txt
-          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging output/Axiomgram-1274-arm64-debug.apk > output/APK-metadata.txt
+          cp "$apk" output/Axiomgram-1275-arm64-debug.apk
+          python "$RUNNER_TEMP/axiomgram/Tools/check_axiom_apk.py" output/Axiomgram-1275-arm64-debug.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs output/Axiomgram-1275-arm64-debug.apk > output/signature.txt
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging output/Axiomgram-1275-arm64-debug.apk > output/APK-metadata.txt
           (cd output && sha256sum *.apk *.zip > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
-          name: Axiomgram-1274-${{ github.run_number }}
+          name: Axiomgram-1275-${{ github.run_number }}
           path: output/
           if-no-files-found: ignore
           retention-days: 14
@@ -120,5 +120,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "axiomgram-1274-ci-${{ github.run_number }}" output/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Axiomgram 13.4.6 / 1274 — test build ${{ github.run_number }}" --prerelease --notes-file ci/release-notes.md
+          gh release create "axiomgram-1275-ci-${{ github.run_number }}" output/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Axiomgram 13.4.6 / 1275 — test build ${{ github.run_number }}" --prerelease --notes-file ci/release-notes.md
 

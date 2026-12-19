@@ -1,9 +1,5 @@
-Axiomgram 13.4.6-Axiomgram.1.1.5 (1274), arm64 test build.
+Axiomgram 13.4.6-Axiomgram.1.1.6 (1275) • arm64 experimental debug build
 
-Fix native account isolation: all 128 account slots plus six helper slots have separate lazy native state. JNI callbacks obtain the executing thread environment; helper-attached native threads detach on exit. Remove the inherited Exteraless GitHub release updater and sheet while retaining the custom frontend and Axiom policy update flow.
+Group video chat menu: local video on an active camera track, audio file input, video sound toggle, Robot and Echo microphone effects, visual mic blink and Stop Sharing File. Your live camera and microphone can resume when playback stops. Test in a private call first. Remote playback, device codec compatibility and sync have not yet been verified.
 
-Owner TELEGRAM_APP_ID and TELEGRAM_APP_HASH are mandatory Actions secrets. Sample credentials are rejected. Successful login followed by session revocation still requires device/server diagnosis; credentials do not guarantee prevention of revocations.
-
-Host regressions cover concurrent lazy account creation, invalid indexes, 60,000 thread-local callbacks and attachment ownership. Android compilation and real multi-account/long-running checks are separate; host tests do not establish that every reported symptom is resolved.
-
-This is a debug test APK. Updating an installed APK requires the same signing certificate. The source archive is exported before private build inputs are written. Matching native symbols are uploaded to Crashlytics by CI.
+Added stalled forwarding download recovery and cancellation cleanup. Fixed stale deleted-message exclusions and a group/user ID collision. These changes do not recover messages that were never saved.

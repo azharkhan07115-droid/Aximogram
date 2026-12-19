@@ -31,6 +31,8 @@ subprocess.run(['git', 'apply', str(CI/'reporting.patch')], cwd=dest, check=True
 verify(CI/'native-account-fix.patch', lock['native_account_patch_sha256'])
 subprocess.run(['git', 'apply', '--check', str(CI/'native-account-fix.patch')], cwd=dest, check=True)
 subprocess.run(['git', 'apply', str(CI/'native-account-fix.patch')], cwd=dest, check=True)
+verify(CI/'studio.patch', lock['studio_sha256'])
+subprocess.run(['git','apply',str(CI/'studio.patch')],cwd=dest,check=True)
 # Use only this app's Firebase registration; remove inherited variant configs.
 firebase = json.loads((CI/'firebase/google-services.json').read_text())
 clients = firebase.get('client', [])
@@ -41,8 +43,8 @@ for inherited in (dest/'TMessagesProj').rglob('google-services.json'):
 (dest/'TMessagesProj/google-services.json').write_text(json.dumps(firebase, indent=2)+'\n')
 # Export before installing dependencies or creating any private build configuration.
 out=repo/'output';out.mkdir(exist_ok=True)
-with zipfile.ZipFile(out/'Axiomgram-1274-source.zip','w',zipfile.ZIP_DEFLATED,compresslevel=6) as z:
+with zipfile.ZipFile(out/'Axiomgram-1275-source.zip','w',zipfile.ZIP_DEFLATED,compresslevel=6) as z:
     for p in sorted(dest.rglob('*')):
-        if p.is_file():z.write(p,'Axiomgram-1274/'+p.relative_to(dest).as_posix())
+        if p.is_file():z.write(p,'Axiomgram-1275/'+p.relative_to(dest).as_posix())
 print('Verified pinned source and overlay materialized:',dest)
 

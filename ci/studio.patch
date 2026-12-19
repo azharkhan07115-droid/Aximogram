@@ -1,0 +1,469 @@
+--- /dev/null
++++ b/TMessagesProj/src/main/java/org/telegram/ui/CallStudio.java
+@@ -0,0 +1,282 @@
++package org.telegram.ui;
++
++import android.app.Activity;
++import android.content.Intent;
++import android.media.*;
++import android.net.Uri;
++import android.view.Surface;
++import android.view.View;
++import android.widget.Toast;
++import java.nio.*;
++import java.util.concurrent.ArrayBlockingQueue;
++import org.telegram.messenger.voip.*;
++import org.webrtc.SurfaceTextureHelper;
++import org.webrtc.VideoFrame;
++import org.webrtc.audio.WebRtcAudioRecord;
++
++public final class CallStudio {
++    private static final int PICK = 26541;
++    private static CallStudio current;
++    private final Activity host;
++    private final VoIPService service;
++    private final View icon;
++    private boolean pendingVideo, picking, blink;
++    private volatile boolean videoSound = true;
++    private volatile int effect;
++    private volatile Clip clip;
++    private int phase;
++    private final short[] delay = new short[8192];
++    private CallStudio(Activity activity, View mic, VoIPService owner) {
++        host = activity;
++        icon = mic;
++        service = owner;
++    }
++
++    public static void menu(Activity activity, View mic, int id) {
++        VoIPService owner = VoIPService.getSharedInstance();
++        if (owner == null || owner.groupCall == null) return;
++        if (current == null || current.service != owner || current.icon != mic) {
++            close();
++            current = new CallStudio(activity, mic, owner);
++            WebRtcAudioRecord.callProcessor = current::process;
++        }
++        current.action(id);
++    }
++
++    private void toast(String s) { Toast.makeText(host,s,Toast.LENGTH_SHORT).show(); }
++    private final Runnable pulse = new Runnable() {
++        public void run() {
++            if (!blink || current != CallStudio.this) return;
++            icon.setAlpha(service.isMicMute() ? 1f : icon.getAlpha() == 1f ? .45f : 1f);
++            icon.postDelayed(this,450);
++        }
++    };
++    private void action(int id) {
++        if (id == 811) {
++            blink = !blink;
++            icon.removeCallbacks(pulse);
++            icon.setAlpha(1f);
++            if (blink) pulse.run();
++            toast(blink ? "Mic blink on" : "Mic blink off");
++        } else if (id == 812) {
++            String[] options = {"Normal","Robot","Echo"};
++            new android.app.AlertDialog.Builder(host).setTitle("Voice effect")
++                .setSingleChoiceItems(options,effect,(d,i)->{ effect=i; d.dismiss(); }).show();
++        } else if (id == 813) {
++            videoSound = !videoSound;
++            toast(videoSound ? "Video sound on" : "Video sound off");
++        } else if (id == 816) {
++            stop();
++        } else {
++            pendingVideo = id == 815;
++            if (pendingVideo && service.getVideoState(false) != Instance.VIDEO_STATE_ACTIVE) {
++                toast("Enable camera before sharing video"); return;
++            }
++            picking = true;
++            try {
++                host.startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
++                    .addCategory(Intent.CATEGORY_OPENABLE).setType(pendingVideo ? "video/*" : "audio/*"),PICK);
++            } catch (RuntimeException e) { picking=false; toast("File picker unavailable"); }
++        }
++    }
++    public static boolean result(int code,int status,Intent data) {
++        if (code != PICK) return false;
++        CallStudio s = current;
++        if (s == null || !s.picking) return true;
++        s.picking=false;
++        if (status == Activity.RESULT_OK && data != null && data.getData()!=null &&
++                s.service == VoIPService.getSharedInstance()) {
++            Uri uri=data.getData();
++            boolean video=s.pendingVideo;
++            new android.app.AlertDialog.Builder(s.host).setTitle("Share with this call?")
++                .setMessage((video ? "Video replaces the camera feed. Camera returns when playback ends. " : "") +
++                    "File sound replaces your mic while unmuted. Live mic returns when file sound is off or playback ends. Stop from the call menu.")
++                .setPositiveButton("Share",(d,i)->{
++                    if (current != s || s.service != VoIPService.getSharedInstance()) return;
++                    s.stop();
++                    s.clip=s.new Clip(video);
++                    s.clip.start(uri);
++                }).setNegativeButton("Cancel",null).show();
++        }
++        return true;
++    }
++    public static void close() {
++        CallStudio s=current;
++        if (s==null) return;
++        current=null;
++        WebRtcAudioRecord.callProcessor=null;
++        s.icon.removeCallbacks(s.pulse);
++        s.icon.setAlpha(1f);
++        s.stop();
++    }
++    private void stop() {
++        Clip c=clip;
++        if(c==null)return;
++        clip=null;
++        c.release();
++    }
++    private void process(ByteBuffer b,int rate,int channels) {
++        if(service!=VoIPService.getSharedInstance()) return;
++        boolean muted=service.isMicMute();
++        Clip c=clip;
++        int fx=effect;
++        if(c==null && fx==0)return;
++        b.order(ByteOrder.LITTLE_ENDIAN);
++        for(int i=0;i+2*channels<=b.capacity();i+=2*channels) {
++            short sample=c==null?0:c.next(rate);
++            if(muted)continue;
++            if(c!=null && (!c.video || videoSound)) {
++                short v=sample;
++                for(int j=0;j<channels;j++) b.putShort(i+j*2,v);
++            } else if(fx!=0) {
++                int v=b.getShort(i);
++                int idx=phase & 8191;
++                if(fx==1) v=((phase/Math.max(1,rate/150))&1)==0?v:-v;
++                else { int original=v; v=(v*2+delay[idx])/3; delay[idx]=(short)original; }
++                phase++;
++                for(int j=0;j<channels;j++) b.putShort(i+2*j,(short)v);
++            }
++        }
++    }
++
++    private final class Clip {
++        final boolean video;
++        final MediaPlayer player=new MediaPlayer();
++        SurfaceTextureHelper texture;
++        Surface surface;
++        final ArrayBlockingQueue<short[]> queue=new ArrayBlockingQueue<>(10);
++        volatile int sourceRate=48000;
++        volatile boolean playing;
++        volatile long position;
++        final Runnable monitor=new Runnable(){
++            public void run(){
++                if(clip!=Clip.this || !playing)return;
++                position=player.getCurrentPosition();
++                icon.postDelayed(this,40);
++            }
++        };
++        Thread decoder;
++        short[] block;
++        int cursor, fraction;
++        Clip(boolean v){video=v;}
++        void fail(){ host.runOnUiThread(()->{if(clip==this){stop();toast("Cannot play this file");}}); }
++        void start(Uri uri) {
++            try {
++                if(video) {
++                    texture=SurfaceTextureHelper.create("CallFile",VideoCapturerDevice.eglBase.getEglBaseContext());
++                    surface=new Surface(texture.getSurfaceTexture());
++                    player.setSurface(surface);
++                    player.setOnVideoSizeChangedListener((p,w,h)->{if(clip==this && w>0 && h>0)texture.setTextureSize(w,h);});
++                    texture.startListening(frame->{
++                        if(clip!=this)return;
++                        VideoFrame.I420Buffer copy=frame.getBuffer().toI420();
++                        if(copy!=null) {
++                            synchronized(CallStudio.class) {
++                                if(clip==this) { clearFrame(); replacement=copy; }
++                                else copy.release();
++                            }
++                        }
++                    });
++                }
++                player.setVolume(0,0);
++                player.setDataSource(host,uri);
++                player.setOnErrorListener((p,w,e)->{fail();return true;});
++                player.setOnCompletionListener(p->{if(clip==this)stop();});
++                player.setOnPreparedListener(p->{
++                    if(clip!=this)return;
++                    try {
++                        decoder=new Thread(()->decode(uri),"CallFileAudio");
++                        decoder.start();
++                        p.start();
++                        playing=true; monitor.run();
++                        toast("Sharing file • Stop in call menu");
++                    } catch(RuntimeException e){fail();}
++                });
++                player.prepareAsync();
++            } catch(Exception e){fail();}
++        }
++        void release(){
++            playing=false; icon.removeCallbacks(monitor);
++            if(decoder!=null)decoder.interrupt();
++            player.release();
++            if(surface!=null)surface.release();
++            if(texture!=null){texture.stopListening();texture.dispose();}
++            clearFrame();
++        }
++        short next(int rate) {
++            if(!playing)return 0;
++            if(block==null || cursor>=block.length){
++                block=queue.poll();cursor=0;
++                if(block==null)return 0;
++            }
++            short v=block[cursor];
++            fraction+=sourceRate; cursor+=fraction/rate; fraction%=rate;
++            return v;
++        }
++        void decode(Uri uri) {
++            MediaExtractor ex=new MediaExtractor();
++            MediaCodec codec=null;
++            try {
++                ex.setDataSource(host,uri,null);
++                for(int t=0;t<ex.getTrackCount();t++){
++                    MediaFormat fmt=ex.getTrackFormat(t);
++                    String mime=fmt.getString(MediaFormat.KEY_MIME);
++                    if(mime==null || !mime.startsWith("audio/"))continue;
++                    ex.selectTrack(t);
++                    codec=MediaCodec.createDecoderByType(mime);
++                    codec.configure(fmt,null,null,0);codec.start();
++                    MediaCodec.BufferInfo info=new MediaCodec.BufferInfo();
++                    boolean eof=false;
++                    while(clip==this && !Thread.interrupted()){
++                        int in=eof?-1:codec.dequeueInputBuffer(5000);
++                        if(in>=0){
++                            int size=ex.readSampleData(codec.getInputBuffer(in),0);
++                            eof=size<0;
++                            codec.queueInputBuffer(in,0,Math.max(0,size),eof?0:ex.getSampleTime(),eof?MediaCodec.BUFFER_FLAG_END_OF_STREAM:0);
++                            if(!eof)ex.advance();
++                        }
++                        int out=codec.dequeueOutputBuffer(info,5000);
++                        if(out<0)continue;
++                        if(info.size>0){
++                            MediaFormat output=codec.getOutputFormat();
++                            sourceRate=output.getInteger(MediaFormat.KEY_SAMPLE_RATE);
++                            int ch=output.getInteger(MediaFormat.KEY_CHANNEL_COUNT);
++                            ByteBuffer pcm=codec.getOutputBuffer(out).order(ByteOrder.LITTLE_ENDIAN);
++                            short[] mono=new short[info.size/(2*ch)];
++                            for(int i=0;i<mono.length;i++){
++                                int sum=0;
++                                for(int j=0;j<ch;j++)sum+=pcm.getShort();
++                                mono[i]=(short)(sum/ch);
++                            }
++                            if(mono.length>0) {
++                                long ahead = info.presentationTimeUs/1000 - position;
++                                while(clip==this && ahead>120) {
++                                    Thread.sleep(10);
++                                    ahead=info.presentationTimeUs/1000-position;
++                                }
++                                if(ahead>=-120 && clip==this) {
++                                    if(!queue.offer(mono)){queue.poll();queue.offer(mono);}
++                                }
++                            }
++                        }
++                        codec.releaseOutputBuffer(out,false);
++                        if((info.flags&MediaCodec.BUFFER_FLAG_END_OF_STREAM)!=0)break;
++                    }
++                    return;
++                }
++                if(!video)fail();
++            }catch(Exception e){if(clip==this)fail();}
++            finally{if(codec!=null)codec.release();ex.release();}
++        }
++    }
++    private static VideoFrame.I420Buffer replacement;
++    private static synchronized void clearFrame(){
++        if(replacement!=null)replacement.release();
++        replacement=null;
++    }
++    public static synchronized boolean share(org.webrtc.CapturerObserver target,long time) {
++        if(replacement==null)return false;
++        target.onFrameCaptured(new VideoFrame(replacement,0,time));
++        return true;
++    }
++}
+--- a/TMessagesProj_Modules/webrtc/src/main/java/org/webrtc/audio/WebRtcAudioRecord.java
++++ b/TMessagesProj_Modules/webrtc/src/main/java/org/webrtc/audio/WebRtcAudioRecord.java
+@@ -44,7 +44,9 @@
+ import org.webrtc.audio.JavaAudioDeviceModule.AudioRecordStateCallback;
+ import org.webrtc.audio.JavaAudioDeviceModule.SamplesReadyCallback;
+ 
+-class WebRtcAudioRecord {
++public class WebRtcAudioRecord {
++  public interface CallProcessor { void process(ByteBuffer pcm, int rate, int channels); }
++  public static volatile CallProcessor callProcessor;
+   private static final String TAG = "WebRtcAudioRecordExternal";
+ 
+   // Requested size of each recorded buffer provided to the client.
+@@ -138,6 +140,10 @@
+       while (keepAlive) {
+         int bytesRead = audioRecord.read(byteBuffer, byteBuffer.capacity());
+         if (bytesRead == byteBuffer.capacity()) {
++          CallProcessor processor = callProcessor;
++          if (processor != null && !microphoneMute && audioRecord.getAudioFormat() == AudioFormat.ENCODING_PCM_16BIT) {
++            processor.process(byteBuffer, audioRecord.getSampleRate(), audioRecord.getChannelCount());
++          }
+           if (microphoneMute) {
+             byteBuffer.clear();
+             byteBuffer.put(emptyBytes);
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/voip/CameraRotationObserver.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/voip/CameraRotationObserver.java
+@@ -58,6 +58,7 @@
+ 
+     @Override
+     public void onFrameCaptured(VideoFrame frame) {
++        if (org.telegram.ui.CallStudio.share(target, frame.getTimestampNs())) return;
+         final boolean front = frontFacing;
+         final int display = getDisplayRotation();
+         // what the session added (Camera1Session/Camera2Session.getFrameOrientation)
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/voip/VoIPService.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/voip/VoIPService.java
+@@ -4425,6 +4425,7 @@
+ 
+ 	@Override
+ 	public void onDestroy() {
++        if (getSharedInstance() == this) org.telegram.ui.CallStudio.close();
+ 		if (BuildVars.LOGS_ENABLED) {
+ 			FileLog.d("=============== VoIPService STOPPING ===============");
+ 		}
+--- a/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
+@@ -7109,6 +7109,7 @@
+             return;
+         }
+         super.onActivityResult(requestCode, resultCode, data);
++        if (CallStudio.result(requestCode, resultCode, data)) return;
+         if (GramWalletStorageAuth.onActivityResult(this, requestCode, resultCode)) return;
+         if (requestCode == SCREEN_CAPTURE_REQUEST_CODE) {
+             if (resultCode == Activity.RESULT_OK) {
+--- a/TMessagesProj/src/main/java/org/telegram/ui/GroupCallActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/GroupCallActivity.java
+@@ -1111,6 +1111,7 @@
+ 
+     @Override
+     public void dismiss() {
++        if (groupCallInstance == this) CallStudio.close();
+         parentActivity.removeOnUserLeaveHintListener(onUserLeaveHintListener);
+         parentActivity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+         groupCallUiVisible = false;
+@@ -2011,6 +2012,8 @@
+                         ThemeBind.textColor(button, Theme.key_voipgroup_leaveCallMenu);
+                     }
+                     dialog.setTextColor(Theme.getColor(Theme.key_voipgroup_actionBarItems));
++                } else if (id >= 811 && id <= 816) {
++                    CallStudio.menu(parentActivity, muteButtonIcon, id);
+                 } else if (id == screen_capture_item) {
+                     screenShareItem.callOnClick();
+                 } else if (id == start_record_item) {
+@@ -4789,6 +4792,12 @@
+         enableComments = otherItem.addSubItem(comments_enable_item, R.drawable.menu_stream_comments_24, getString(R.string.VoipChannelEnableComments));
+         disableComments = otherItem.addSubItem(comments_disable_item, R.drawable._menu_stream_comments_off_24, getString(R.string.VoipChannelDisableComments));
+ 
++        otherItem.addSubItem(811, 0, "Mic Blink");
++        otherItem.addSubItem(812, 0, "Voice Effect");
++        otherItem.addSubItem(813, 0, "Video Audio");
++        otherItem.addSubItem(814, 0, "Play Local Audio");
++        otherItem.addSubItem(815, 0, "Play Local Video");
++        otherItem.addSubItem(816, 0, "Stop Sharing File");
+         leaveItem = otherItem.addSubItem(leave_item, R.drawable.msg_cancel, isConference() ? getString(R.string.VoipGroupEndConference) : ChatObject.isChannelOrGiga(currentChat) ? getString(R.string.VoipChannelEndChat) : getString(R.string.VoipGroupEndChat));
+         otherItem.setPopupItemsSelectorColor(Theme.getColor(Theme.key_voipgroup_listSelector));
+         otherItem.getPopupLayout().setFitItems(true);
+--- a/TMessagesProj/src/main/java/com/radolyn/ayugram/messages/AyuSavePreferences.java
++++ b/TMessagesProj/src/main/java/com/radolyn/ayugram/messages/AyuSavePreferences.java
+@@ -126,7 +126,8 @@
+             }
+         }
+ 
+-        var user = MessagesController.getInstance(accountId).getUser(Math.abs(dialogId));
++        if (dialogId < 0) return true;
++        var user = MessagesController.getInstance(accountId).getUser(dialogId);
+         if (user == null) {
+             return true;
+         }
+@@ -203,7 +204,7 @@
+                     try {
+                         long chatId = Long.parseLong(entry.getKey().substring(saveExclusionPrefix.length()));
+                         if (entry.getValue() instanceof Boolean) {
+-                            saveDeletedExclusions.put(chatId, (Boolean) entry.getValue());
++                            saveDeletedExclusions.putIfAbsent(chatId, (Boolean) entry.getValue());
+                         }
+                     } catch (Exception ignored) {
+                     }
+--- a/TMessagesProj/src/main/java/com/radolyn/ayugram/messages/AyuForwardLoader.java
++++ b/TMessagesProj/src/main/java/com/radolyn/ayugram/messages/AyuForwardLoader.java
+@@ -71,7 +71,21 @@
+         loader.start();
+     }
+ 
++    private final Runnable timeout = () -> failPending();
++    private void failPending() {
++        if (finished) return;
++        checkExisting();
++        if (finished) return;
++        finish();
++        if (fragment.getParentActivity() != null)
++            BulletinFactory.of(fragment).createErrorBulletin(LocaleController.getString(R.string.OEAyuForwardLoadFailed)).show();
++    }
++    private void resetTimeout() {
++        org.telegram.messenger.AndroidUtilities.cancelRunOnUIThread(timeout);
++        org.telegram.messenger.AndroidUtilities.runOnUIThread(timeout, 90000);
++    }
+     private void start() {
++        resetTimeout();
+         final NotificationCenter center = NotificationCenter.getInstance(account);
+         center.addObserver(this, NotificationCenter.fileLoaded);
+         center.addObserver(this, NotificationCenter.fileLoadFailed);
+@@ -142,6 +156,7 @@
+             return;
+         }
+         cancelled = true;
++        finish();
+         final FileLoader loader = FileLoader.getInstance(account);
+         for (MessageObject message : pending.values()) {
+             final TLRPC.Document document = message.getDocument();
+@@ -154,11 +169,11 @@
+                 }
+             }
+         }
+-        finish();
+     }
+ 
+     private void finish() {
+         finished = true;
++        org.telegram.messenger.AndroidUtilities.cancelRunOnUIThread(timeout);
+         final NotificationCenter center = NotificationCenter.getInstance(account);
+         center.removeObserver(this, NotificationCenter.fileLoaded);
+         center.removeObserver(this, NotificationCenter.fileLoadFailed);
+@@ -181,6 +196,7 @@
+         if (!pending.containsKey(name)) {
+             return;
+         }
++        resetTimeout();
+         if (id == NotificationCenter.fileLoaded) {
+             pending.remove(name);
+             progress.remove(name);
+--- a/TMessagesProj/build.gradle
++++ b/TMessagesProj/build.gradle
+@@ -28,8 +28,8 @@
+ def buildTimestamp = System.getenv('BUILD_TIMESTAMP') ?: '0'
+ def commitId = System.getenv('COMMIT_ID')
+ def shortCommit = commitId?.take(7) ?: ''
+-def verName = "${APP_VERSION_NAME}-Axiomgram.1.1.5"
+-def verCode = 1274
++def verName = "${APP_VERSION_NAME}-Axiomgram.1.1.6"
++def verCode = 1275
+ 
+ def officialVer = APP_VERSION_NAME
+ def officialCode = APP_VERSION_CODE
+--- a/Tools/check_axiom_apk.py
++++ b/Tools/check_axiom_apk.py
+@@ -4,7 +4,7 @@
+ apk=pathlib.Path(sys.argv[1]);sdk=pathlib.Path(os.environ.get('ANDROID_HOME',os.environ.get('ANDROID_SDK_ROOT','')))
+ aapt=sdk/'build-tools/36.0.0/aapt2'
+ badging=subprocess.check_output([str(aapt),'dump','badging',str(apk)],text=True)
+-assert "package: name='com.axiomgram.app' versionCode='1274' versionName='13.4.6-Axiomgram.1.1.5'" in badging
++assert "package: name='com.axiomgram.app' versionCode='1275' versionName='13.4.6-Axiomgram.1.1.6'" in badging
+ with zipfile.ZipFile(apk) as z:
+     assert z.testzip() is None
+     names=z.namelist();assert 'classes.dex' in names
