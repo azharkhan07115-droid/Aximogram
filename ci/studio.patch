@@ -561,3 +561,55 @@
  with zipfile.ZipFile(apk) as z:
      assert z.testzip() is None
      names=z.namelist();assert 'classes.dex' in names
+--- a/TMessagesProj/src/main/java/tw/nekomimi/nekogram/config/ConfigItem.java
++++ b/TMessagesProj/src/main/java/tw/nekomimi/nekogram/config/ConfigItem.java
+@@ -28,24 +28,22 @@
+     public final String key;
+     public final int type;
+     public final Object defaultValue;
+-    private final Boolean fixedValue;
+ 
+     public Object value;
+ 
+     public ConfigItem(String key, int type, Object defaultValue) {
+         this.key = key;
+         this.type = type;
+-        // These options cannot be re-enabled by a migrated preference or imported backup.
+-        this.fixedValue = switch (key) {
+-            case "sendReadMessagePackets", "sendReadStoriesPackets", "sendOnlinePackets", "sendUploadProgress" -> Boolean.TRUE;
+-            case "sendOfflinePacketAfterOnline", "showGhostInDrawer", "showGhostModeStatus",
++        // Preferences can override these initial values on load.
++        this.defaultValue = switch (key) {
++            case "sendReadMessagePackets", "sendReadStoriesPackets", "sendOnlinePackets", "sendUploadProgress",
++                    "sendOfflinePacketAfterOnline", "showGhostInDrawer", "showGhostModeStatus",
+                     "GhostScheduledSend", "disableChoosingSticker", "ignoreContentRestrictions",
+                     "ForwardProtectedAsCopy", "EnableSaveEditsHistory",
+                     "MessageSavingSaveMedia", "SaveLocalLastSeen", "OEAyuSaveReadDate",
+-                    "ReplyToDeletedAsQuote", "localPremium" -> Boolean.FALSE;
+-            default -> null;
++                    "ReplyToDeletedAsQuote", "localPremium" -> Boolean.TRUE;
++            default -> defaultValue;
+         };
+-        this.defaultValue = fixedValue == null ? defaultValue : fixedValue;
+         this.value = this.defaultValue;
+     }
+ 
+@@ -56,7 +54,7 @@
+     // Read config
+ 
+     public boolean Bool() {
+-        return fixedValue == null ? (boolean) value : fixedValue;
++        return (boolean) value;
+     }
+ 
+     public int Int() {
+@@ -101,9 +99,6 @@
+     }
+ 
+     public void setConfigBool(boolean v) {
+-        if (fixedValue != null) {
+-            return;
+-        }
+         value = v;
+         saveConfig();
+     }
