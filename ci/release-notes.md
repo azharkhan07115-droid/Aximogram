@@ -1,7 +1,9 @@
-Axiomgram custom UI and runtime fixes on pinned Exteraless 13.4.6.
+Axiomgram 13.4.6-Axiomgram.1.1.5 (1274), arm64 test build.
 
-This is a debug/test build. Compilation, APK metadata and signature checks must pass before this release is created. Prolonged Android runtime testing and UI comparison are still required; successful CI does not prove the intermittent loading issue is fully resolved.
+Fix native account isolation: all 128 account slots plus six helper slots have separate lazy native state. JNI callbacks obtain the executing thread environment; helper-attached native threads detach on exit. Remove the inherited Exteraless GitHub release updater and sheet while retaining the custom frontend and Axiom policy update flow.
 
-Without the original release keystore configured as repository secrets, the APK uses a debug certificate and cannot update an installation signed with another key. Source bundle and SHA256 checksums are included. External dependency commits are locked in the source docs; bootstrap restores those trees.
+Owner TELEGRAM_APP_ID and TELEGRAM_APP_HASH are mandatory Actions secrets. Sample credentials are rejected. Successful login followed by session revocation still requires device/server diagnosis; credentials do not guarantee prevention of revocations.
 
-Optional diagnostics: enable Diagnostics and performance reports in Other settings, then use Send test report. All collection defaults OFF. This build adds Crashlytics NDK, Analytics with advertising consent denied, and privacy-limited loading/sending traces. See source docs/AXIOM_FIREBASE_DIAGNOSTICS.md for scope and verification limits. Dashboard delivery and prolonged device testing are still pending.
+Host regressions cover concurrent lazy account creation, invalid indexes, 60,000 thread-local callbacks and attachment ownership. Android compilation and real multi-account/long-running checks are separate; host tests do not establish that every reported symptom is resolved.
+
+This is a debug test APK. Updating an installed APK requires the same signing certificate. The source archive is exported before private build inputs are written. Matching native symbols are uploaded to Crashlytics by CI.
