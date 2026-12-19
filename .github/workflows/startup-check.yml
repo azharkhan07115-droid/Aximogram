@@ -1,0 +1,71 @@
+name: Check signed APK startup
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/startup-check.yml']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag
+        required: true
+        default: axiomgram-1279-ci-12
+  workflow_run:
+    workflows: ['Build Axiomgram APK and publish signed release']
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  launch:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Download the signed release APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || 'axiomgram-1279-ci-12' }}
+          BUILD: ${{ github.event.workflow_run.run_number }}
+        run: |
+          set -eu
+          if [ -n "$BUILD" ]; then
+            TAG=$(gh release list -R "$GITHUB_REPOSITORY" --json tagName --jq '.[].tagName' | grep -E "^axiomgram-[0-9]+-ci-${BUILD}$" | head -1)
+          fi
+          [[ "$TAG" =~ ^axiomgram-[0-9]+-ci-[0-9]+$ ]]
+          echo "Testing $TAG"
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p '*-release.apk'
+          mv ./*-release.apk app.apk
+      - name: Enable KVM for the runner
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Prepare clean launch probe
+        run: |
+          cat > launch.sh <<'SH'
+          set -eu
+          app=com.axiomgram.app
+          abis=$(adb shell getprop ro.product.cpu.abilist)
+          echo "Device ABIs $abis"
+          [[ "$abis" == *arm* ]] || { echo 'ARM translation unavailable on emulator'; exit 2; }
+          adb install -r app.apk
+          for launch in 1 2; do
+            adb shell am force-stop "$app"
+            adb logcat -c
+            adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "$app"
+            sleep 12
+            adb logcat -b crash -d | head -150
+            adb logcat -d -s AndroidRuntime:E linker:E ActivityManager:W DEBUG:F libc:F | tail -100
+            adb shell dumpsys window windows | grep -E 'mCurrentFocus|mFocusedApp' || true
+            adb shell pidof "$app" || exit 1
+            adb shell dumpsys activity activities | grep -E '(mResumedActivity|topResumedActivity).*com\.axiomgram\.app/' || exit 1
+          done
+          SH
+      - name: Launch on Android 11 with ARM translation
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: bash launch.sh
