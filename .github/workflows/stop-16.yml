@@ -1,0 +1,19 @@
+name: Stop build 16 for build 17
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stop-16.yml']
+permissions:
+  actions: write
+jobs:
+  stop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          target="repos/$GITHUB_REPOSITORY/actions/runs/50848959561"
+          if gh api "$target" --jq '[.run_number,.run_attempt,.status,.head_sha]|@tsv' | grep -qx $'16\t1\tin_progress\t52ef8675c0769672339b78d4f954edda0990dc14'; then
+            gh api --method POST "$target/cancel"
+          fi
