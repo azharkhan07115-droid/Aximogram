@@ -29,6 +29,7 @@ public class ProbeActivity extends Activity {
     AxiomCover cover = new AxiomCover(), second = new AxiomCover();
     int choice, expected, state;
     long firstPost;
+    int defaultHeader, defaultCard;
 
     @Override protected void onCreate(Bundle bundle) {
         super.onCreate(bundle);
@@ -78,7 +79,14 @@ public class ProbeActivity extends Activity {
             case 0:
                 if (color(cover) == 0 || color(second) == 0 || !NotificationsService.active ||
                         getSystemService(NotificationManager.class).getActiveNotifications().length == 0) break;
-                check(color(cover) == color(second), "initial default");
+                // Settings uses inset card bounds. Compare the same crop across accounts,
+                // and keep each view's own reference for reset and isolation checks.
+                defaultHeader = color(cover);
+                defaultCard = color(second);
+                sample.eraseColor(0);
+                second.draw(new Canvas(sample),320,160,false,true);
+                check(defaultHeader == sample.getPixel(160,80), "initial default");
+                check(Color.blue(defaultHeader) > Color.red(defaultHeader), "expected blue seaside");
                 firstPost = notification();
                 startForegroundService(new Intent(this, NotificationsService.class));
                 Log.i("AxiomProbe","Default image renders for two users");
@@ -87,7 +95,7 @@ public class ProbeActivity extends Activity {
                 state++; break;
             case 1:
                 if (Color.red(color(cover)) <= Color.blue(color(cover))) break;
-                check(color(second) != color(cover), "cross-account write");
+                check(color(second) == defaultCard, "cross-account write");
                 check(firstPost == notification(), "repeated service posted another notification");
                 Log.i("AxiomProbe","Silent service and custom image OK");
                 cover = new AxiomCover();
@@ -104,7 +112,8 @@ public class ProbeActivity extends Activity {
                 select(2,0);
                 state++; break;
             case 4:
-                if (color(cover) != color(second)) break;
+                if (color(cover) != defaultHeader) break;
+                check(color(second) == defaultCard, "cross-account reset");
                 check(color(cover) != 0, "default missing");
                 Log.i("AxiomProbe","No background and default reset OK");
                 stopService(new Intent(this, NotificationsService.class));
