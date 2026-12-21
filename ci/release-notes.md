@@ -1,8 +1,7 @@
-Axiomgram 13.4.6-Axiomgram.1.1.13 (1282) • Signed ARM32 and ARM64 release
+Axiomgram 1.1.14 · ARM32 + ARM64
 
-- Removed the repeating push wakeup alarm. Local push has a silent foreground notification. Background control sync uses the hourly job.
-- Your profile and Settings share a device-local, account-specific cover. In Edit Info, choose Profile background to use the included seaside image, choose another photo or restore the original header.
-- Android 12 and later support adjustable Liquid Glass under Settings → Axiomgram. Battery saver can limit effects.
-- Enabled local Premium UI. Telegram subscription status is unchanged.
-
-The separate startup workflow exercises the signed APK after publishing. Account-specific features require signed-in device testing.
+- Settings → Who is developer? opens @none_did.
+- Axiomgram profile pins — OG Owner, Dev Friend, Support and Helper. These are community roles, independent of Telegram verification.
+- Only an approved owner's device can grant or remove community pins.
+- Profile badge lookup sends the viewed user ID to Axiomgram Supabase. Badge assignments are publicly queryable by ID. Secret chat lookups are skipped.
+- Real Telegram Premium takes precedence in the local status picker. No subscription information uploaded.

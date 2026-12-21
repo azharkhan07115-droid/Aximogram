@@ -1,0 +1,323 @@
+--- a/TMessagesProj/build.gradle
++++ b/TMessagesProj/build.gradle
+@@ -28,8 +28,8 @@
+ def buildTimestamp = System.getenv('BUILD_TIMESTAMP') ?: '0'
+ def commitId = System.getenv('COMMIT_ID')
+ def shortCommit = commitId?.take(7) ?: ''
+-def verName = "${APP_VERSION_NAME}-Axiomgram.1.1.13"
+-def verCode = 1282
++def verName = "${APP_VERSION_NAME}-Axiomgram.1.1.14"
++def verCode = 1283
+ 
+ def officialVer = APP_VERSION_NAME
+ def officialCode = APP_VERSION_CODE
+--- /dev/null
++++ b/TMessagesProj/src/main/java/app/exteraless/status/AxiomBadges.java
+@@ -0,0 +1,150 @@
++package app.exteraless.status;
++
++import android.graphics.*;
++import android.graphics.drawable.*;
++import android.text.InputType;
++import android.widget.*;
++import org.json.JSONObject;
++import org.telegram.messenger.AndroidUtilities;
++import org.telegram.messenger.R;
++import org.telegram.ui.ActionBar.AlertDialog;
++import org.telegram.ui.ActionBar.BaseFragment;
++import java.io.*;
++import java.net.URL;
++import javax.net.ssl.HttpsURLConnection;
++import java.util.concurrent.Executors;
++import java.util.concurrent.ExecutorService;
++
++public final class AxiomBadges {
++    public static final long OWNER = 7861390927L;
++    public static final String[] LABEL = {"Remove badge","OG Owner","Dev Friend","Support","Helper"};
++    private static final String ROOT = "https://omxueqszjezeoigzfotc.supabase.co";
++    private static final String KEY = "sb_publishable_t_suu8OoDQC4zgkKYt2qXA_rN17SuQK";
++    private static final ExecutorService IO = Executors.newFixedThreadPool(2);
++    private static Bitmap sheet;
++    public interface Callback { void done(int value); }
++
++    public static Drawable icon(android.content.Context c, int badge) {
++        if (badge < 1 || badge > 4) return null;
++        if (sheet == null) sheet = BitmapFactory.decodeResource(c.getResources(), R.drawable.axiom_pins);
++        if (sheet == null) return null;
++        int w = sheet.getWidth()/2, h = sheet.getHeight()/2;
++        Bitmap pin = Bitmap.createBitmap(sheet, (badge-1)%2*w, (badge-1)/2*h, w, h);
++        int size = AndroidUtilities.dp(23);
++        return new BitmapDrawable(c.getResources(),pin) {
++            public int getIntrinsicWidth() { return size; }
++            public int getIntrinsicHeight() { return size; }
++        };
++    }
++
++    private static String post(String path, JSONObject data, String token) throws Exception {
++        HttpsURLConnection conn = (HttpsURLConnection)new URL(ROOT+path).openConnection();
++        try {
++            conn.setConnectTimeout(5500);
++            conn.setReadTimeout(6500);
++            conn.setInstanceFollowRedirects(false);
++            conn.setRequestMethod("POST");
++            conn.setRequestProperty("apikey",KEY);
++            conn.setRequestProperty("Content-Type","application/json");
++            if (token != null) conn.setRequestProperty("Authorization","Bearer "+token);
++            conn.setDoOutput(true); conn.setFixedLengthStreamingMode(data.toString().getBytes("UTF-8").length);
++            try(OutputStream out=conn.getOutputStream()){out.write(data.toString().getBytes("UTF-8"));}
++            if (conn.getResponseCode()!=200) throw new IOException();
++            try(InputStream in=conn.getInputStream()){
++                ByteArrayOutputStream buf=new ByteArrayOutputStream();
++                byte[] bytes=new byte[2048];
++                int n;
++                while((n=in.read(bytes))!=-1){
++                    if(buf.size()+n>65536)throw new IOException();
++                    buf.write(bytes,0,n);
++                }
++                return buf.toString("UTF-8").trim();
++            }
++        } finally {conn.disconnect();}
++    }
++
++    public static void read(long uid, Callback cb) {
++        if(uid==OWNER){cb.done(1);return;}
++        if(uid<=0)return;
++        IO.execute(()->{
++            try {
++                int v=Integer.parseInt(post("/rest/v1/rpc/axiom_badge",new JSONObject().put("target",uid),null));
++                if(v==0 || (v>=2 && v<=4)) AndroidUtilities.runOnUIThread(()->cb.done(v));
++            } catch(Exception ignored) { /* optional decoration */ }
++        });
++    }
++
++    public static void choose(BaseFragment f,long uid,Callback cb) {
++        if(f.getParentActivity()==null || uid<=0 || uid==OWNER || f.getUserConfig().getClientUserId()!=OWNER)return;
++        int[] ids={2,3,4,0};
++        CharSequence[] labels=new CharSequence[4];
++        for(int i=0;i<4;i++){
++            int b=ids[i];
++            android.text.SpannableString label=new android.text.SpannableString("  "+LABEL[b]);
++            Drawable d=icon(f.getParentActivity(),b);
++            if(d!=null){
++                d.setBounds(0,0,d.getIntrinsicWidth(),d.getIntrinsicHeight());
++                label.setSpan(new android.text.style.ImageSpan(d),0,1,33);
++            }
++            labels[i]=label;
++        }
++        f.showDialog(new AlertDialog.Builder(f.getParentActivity()).setTitle("Add badge")
++            .setItems(labels,(dialog,index)->AndroidUtilities.runOnUIThread(()->assign(f,uid,ids[index],cb),250)).create());
++    }
++
++    private static synchronized java.security.KeyStore.PrivateKeyEntry device() throws Exception {
++        String alias="axiom_owner_7861390927";
++        java.security.KeyStore ks=java.security.KeyStore.getInstance("AndroidKeyStore");
++        ks.load(null);
++        if(!ks.containsAlias(alias)){
++            java.security.KeyPairGenerator gen=java.security.KeyPairGenerator.getInstance("RSA","AndroidKeyStore");
++            gen.initialize(new android.security.keystore.KeyGenParameterSpec.Builder(alias,
++                android.security.keystore.KeyProperties.PURPOSE_SIGN)
++                .setKeySize(2048).setDigests("SHA-256").setSignaturePaddings("PKCS1").build());
++            gen.generateKeyPair();
++        }
++        return (java.security.KeyStore.PrivateKeyEntry)ks.getEntry(alias,null);
++    }
++
++    private static void assign(BaseFragment f,long uid,int choice,Callback cb){
++        android.app.Activity a=f.getParentActivity();
++        if(a==null || f.getUserConfig().getClientUserId()!=OWNER)return;
++        IO.execute(()->{
++            String fingerprint="";
++            boolean saved=false;
++            try{
++                java.security.KeyStore.PrivateKeyEntry entry=device();
++                byte[] pub=entry.getCertificate().getPublicKey().getEncoded();
++                StringBuilder hex=new StringBuilder();
++                for(byte b:java.security.MessageDigest.getInstance("SHA-256").digest(pub))
++                    hex.append(String.format(java.util.Locale.US,"%02x",b&255));
++                fingerprint=hex.toString();
++                long stamp=System.currentTimeMillis();
++                java.security.Signature signer=java.security.Signature.getInstance("SHA256withRSA");
++                signer.initSign(entry.getPrivateKey());
++                signer.update(("axiom-badge-v1|7861390927|"+stamp+"|"+uid+"|"+choice).getBytes("UTF-8"));
++                JSONObject payload=new JSONObject().put("target",uid).put("stamp",stamp).put("choice",choice)
++                    .put("pub",android.util.Base64.encodeToString(pub,2))
++                    .put("signature",android.util.Base64.encodeToString(signer.sign(),2));
++                if(f.getUserConfig().getClientUserId()!=OWNER)return;
++                saved=Integer.parseInt(post("/functions/v1/assign-badge",payload,null))==choice;
++            }catch(Exception ignored){}
++            boolean success=saved;
++            String hash=fingerprint;
++            AndroidUtilities.runOnUIThread(()->{
++                if(f.getParentActivity()!=a || f.getUserConfig().getClientUserId()!=OWNER)return;
++                if(success){
++                    cb.done(choice);
++                    Toast.makeText(a,"Badge updated",Toast.LENGTH_SHORT).show();
++                }else if(hash.isEmpty()){
++                    Toast.makeText(a,"Device key unavailable",Toast.LENGTH_LONG).show();
++                }else{
++                    f.showDialog(new AlertDialog.Builder(a).setTitle("Badge not updated")
++                        .setMessage("First use? Approve this device in Axiomgram Supabase. Otherwise check connection and clock, then retry after 3 seconds.\n\n"+hash)
++                        .setPositiveButton("Copy fingerprint",(d,i)->AndroidUtilities.addToClipboard(hash))
++                        .setNegativeButton("Close",null).create());
++                }
++            });
++        });
++    }
++}
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/UserConfig.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/UserConfig.java
+@@ -283,6 +283,9 @@
+     }
+ 
+     private void checkPremiumSelf(TLRPC.User oldUser, TLRPC.User newUser) {
++        if (newUser != null && newUser.premium) {
++            ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", 0).edit().remove("axiomgramLocalEmoji." + newUser.id).apply();
++        }
+         if (oldUser != null && newUser != null && oldUser.premium != newUser.premium) {
+             AndroidUtilities.runOnUIThread(() -> {
+                 getMessagesController().updatePremium(newUser.premium);
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
+@@ -31,6 +31,7 @@
+ import android.animation.ValueAnimator;
+ import android.annotation.SuppressLint;
+ import android.app.Activity;
++import app.exteraless.status.AxiomBadges;
+ import android.app.ActivityManager;
+ import android.app.Dialog;
+ import android.content.ActivityNotFoundException;
+@@ -419,6 +420,11 @@
+     private SearchAdapter searchAdapter;
+     /** The name: one view in every state, it moves from the header of the chat while the profile opens. */
+     private SimpleTextView nameTextView;
++    private int axiomBadge, badgeSequence;
++    private void showAxiomBadge(int value) {
++        axiomBadge = value;
++        updateProfileData(false);
++    }
+     private String nameTextViewRightDrawableContentDescription = null;
+     private String nameTextViewRightDrawable2ContentDescription = null;
+     /** The status under the name, or the description of the photo while the avatar is expanded. */
+@@ -3096,6 +3102,11 @@
+                         return;
+                     }
+                     finishFragment();
++                } else if (id == 786139) {
++                    AxiomBadges.choose(ProfileActivity.this, userId, value -> {
++                        ++badgeSequence;
++                        showAxiomBadge(value);
++                    });
+                 } else if (id == block_contact) {
+                     onBlockContactClicked(false);
+                 } else if (id == shadow_ban) {
+@@ -10877,6 +10888,12 @@
+     @Override
+     public void onResume() {
+         super.onResume();
++        if (userId > 0 && currentEncryptedChat == null) {
++            int seq = ++badgeSequence;
++            AxiomBadges.read(userId, value -> {
++                if (seq == badgeSequence && getParentActivity() != null) showAxiomBadge(value);
++            });
++        }
+         if (miniPlayer != null) {
+             miniPlayer.update(true);
+         }
+@@ -13120,6 +13137,13 @@
+                 } else {
+                     nameTextView.setLeftDrawableOutside(false);
+                 }
++                int pin = userId == AxiomBadges.OWNER ? 1 : axiomBadge;
++                if (leftIcon == null && pin != 0) {
++                    leftIcon = AxiomBadges.icon(getParentActivity(), pin);
++                    nameTextView.setContentDescription(newString + ", Axiomgram " + AxiomBadges.LABEL[pin]);
++                } else {
++                    nameTextView.setContentDescription(null);
++                }
+                 nameTextView.setLeftDrawable(leftIcon);
+                 if (rightIconIsStatus || rightIconIsPremium) {
+                     nameTextView.setRightDrawableOutside(true);
+@@ -13649,6 +13673,9 @@
+             TLRPC.User user = getMessagesController().getUser(userId);
+             if (user == null) {
+                 return;
++            }
++            if (getUserConfig().getClientUserId() == AxiomBadges.OWNER && userId != AxiomBadges.OWNER && !user.bot && !user.deleted && currentEncryptedChat == null) {
++                otherItem.addSubItem(786139, R.drawable.msg_premium_liststar, "Add badge");
+             }
+             if (UserObject.isUserSelf(user)) {
+                 if (myProfile) {
+--- a/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
+@@ -670,10 +670,12 @@
+     }
+ 
+     private long localEmoji() {
++        if (getUserConfig().isPremium()) return 0;
+         return MessagesController.getGlobalMainSettings().getLong(localEmojiKey(), 0);
+     }
+ 
+     private void setLocalEmoji(long id) {
++        if (getUserConfig().isPremium()) return;
+         MessagesController.getGlobalMainSettings().edit().putLong(localEmojiKey(), id).apply();
+         updateLocalStatusEmoji();
+     }
+@@ -1132,6 +1134,8 @@
+         items.add(UItem.asShadow(null));
+ 
+         items.add(SettingCell.Factory.of(-1, 0xFF214F86, 0xFF142C54, R.drawable.axiomgram_launcher_foreground, LocaleController.getAppName()));
++        items.add(SettingCell.Factory.of(786139, 0xFF806338, 0xFF49321C, R.drawable.msg_link2, "Who is developer?"));
++        items.add(SettingCell.Factory.of(786140, 0xFF806338, 0xFF49321C, R.drawable.msg_premium_liststar, "Local Premium"));
+         items.add(SettingCell.Factory.of(31, IconBackgroundColors.RED.top, IconBackgroundColors.RED.bottom, R.drawable.msg_delete, getString(R.string.AxiomGramOwnTrash)));
+         items.add(SettingCell.Factory.of(30, IconBackgroundColors.RED.top, IconBackgroundColors.RED.bottom, R.drawable.settings_sounds, getString(R.string.AxiomGramDeviceNotifications)));
+         items.add(SettingCell.Factory.of(9, IconBackgroundColors.ORANGE_DEEP.top, IconBackgroundColors.ORANGE_DEEP.bottom, R.drawable.settings_power, getString(R.string.SettingsPowerSaving)));
+@@ -1353,6 +1357,18 @@
+                 presentSettingFragment(new ThemeActivity(ThemeActivity.THEME_TYPE_BASIC, true));
+                 break;
+             }
++            case 786139:
++                getMessagesController().openByUserName("none_did", this, 1);
++                break;
++            case 786140:
++                if (getUserConfig().isPremium() || getUserConfig().getCurrentUser() == null) {
++                    showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Local Premium")
++                        .setMessage("You already have Telegram Premium. Local Premium cannot be enabled.")
++                        .setPositiveButton("OK", null).create());
++                } else {
++                    showLocalPremium();
++                }
++                break;
+             case 31: {
+                 presentSettingFragment(new OwnMessageTrashActivity());
+                 break;
+--- a/TMessagesProj/src/main/kotlin/xyz/nextalone/nagram/helper/LocalPremiumStatusHelper.kt
++++ b/TMessagesProj/src/main/kotlin/xyz/nextalone/nagram/helper/LocalPremiumStatusHelper.kt
+@@ -22,7 +22,7 @@
+     @JvmStatic
+     fun getDocumentId(user: TLRPC.User?): Long? {
+         if (!NekoConfig.localPremium.Bool()) return null
+-        if (user == null || !isLocalUser(user.id)) return null
++        if (user == null || user.premium || !isLocalUser(user.id)) return null
+ 
+         val data = getDataForUser(user.id) ?: return null
+         val until = data.until ?: 0
+@@ -87,7 +87,7 @@
+ 
+     @JvmStatic
+     fun apply(status: TLRPC.EmojiStatus?) {
+-        if (!NekoConfig.localPremium.Bool()) return
++        if (!NekoConfig.localPremium.Bool() || UserConfig.getInstance(UserConfig.selectedAccount).isPremium) return
+ 
+         val userId = getCurrentUserId()
+         if (userId == 0L) return
+--- a/Tools/check_axiom_apk.py
++++ b/Tools/check_axiom_apk.py
+@@ -4,7 +4,7 @@
+ apk=pathlib.Path(sys.argv[1]);sdk=pathlib.Path(os.environ.get('ANDROID_HOME',os.environ.get('ANDROID_SDK_ROOT','')))
+ aapt=sdk/'build-tools/36.0.0/aapt2'
+ badging=subprocess.check_output([str(aapt),'dump','badging',str(apk)],text=True)
+-assert "package: name='com.axiomgram.app' versionCode='1282' versionName='13.4.6-Axiomgram.1.1.13'" in badging
++assert "package: name='com.axiomgram.app' versionCode='1283' versionName='13.4.6-Axiomgram.1.1.14'" in badging
+ 
+ def check_trace_metric(archive):
+     """Inspect the actual R8 output. A string in Protobuf metadata alone is insufficient."""
