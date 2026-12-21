@@ -38,6 +38,17 @@ public class ProbeActivity extends Activity {
         card = new View(this);
         setContentView(header);
         editor.activity = this;
+        sample.eraseColor(Color.RED);
+        try(java.io.FileOutputStream out=new java.io.FileOutputStream(new java.io.File(getCacheDir(),"test.png"))){
+            sample.compress(Bitmap.CompressFormat.PNG,100,out);
+            Class<?> styles=app.exteraless.status.AxiomStyles.class;
+            java.lang.reflect.Method pack=styles.getDeclaredMethod("pack",Bitmap.class),unpack=styles.getDeclaredMethod("unpack",String.class);
+            pack.setAccessible(true);unpack.setAccessible(true);
+            String pixels=(String)pack.invoke(null,sample);
+            check(pixels.length()==393216 && ((Bitmap)unpack.invoke(null,pixels)).getPixel(42,30)==Color.RED,"pixel roundtrip");
+            check(unpack.invoke(null,"bad")==null,"malformed cover");
+            for(int i=1;i<=4;i++)check(app.exteraless.status.AxiomBadges.icon(this,i)!=null,"missing badge");
+        }catch(Exception ex){throw new RuntimeException(ex);}
         header.post(() -> {
             check(!new GlassSettings(true,true,1).equals(new GlassSettings(true,true,3)), "lens level equality");
             startForegroundService(new Intent(this, NotificationsService.class));
@@ -91,7 +102,7 @@ public class ProbeActivity extends Activity {
                 startForegroundService(new Intent(this, NotificationsService.class));
                 Log.i("AxiomProbe","Default image renders for two users");
                 AxiomCover.picked(editor, editor.getUserConfig().getClientUserId(), RESULT_OK,
-                        new Intent().setData(Uri.parse("content://probe/custom")));
+                        new Intent().setData(androidx.core.content.FileProvider.getUriForFile(this,"dev.axiom.probe.files",new java.io.File(getCacheDir(),"test.png"))));
                 state++; break;
             case 1:
                 if (Color.red(color(cover)) <= Color.blue(color(cover))) break;

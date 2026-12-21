@@ -1,0 +1,647 @@
+--- a/TMessagesProj/build.gradle
++++ b/TMessagesProj/build.gradle
+@@ -28,8 +28,8 @@
+ def buildTimestamp = System.getenv('BUILD_TIMESTAMP') ?: '0'
+ def commitId = System.getenv('COMMIT_ID')
+ def shortCommit = commitId?.take(7) ?: ''
+-def verName = "${APP_VERSION_NAME}-Axiomgram.1.1.14"
+-def verCode = 1283
++def verName = "${APP_VERSION_NAME}-Axiomgram.1.1.15"
++def verCode = 1284
+ 
+ def officialVer = APP_VERSION_NAME
+ def officialCode = APP_VERSION_CODE
+--- a/TMessagesProj/src/main/java/app/exteraless/chats/LinkedCustomEmoji.java
++++ b/TMessagesProj/src/main/java/app/exteraless/chats/LinkedCustomEmoji.java
+@@ -32,7 +32,7 @@
+     }
+ 
+     public static boolean canSend(int account) {
+-        return NekoConfig.localPremium.Bool() && !UserConfig.getInstance(account).isPremium();
++        return UserConfig.getInstance(account).localStyleEnabled();
+     }
+ 
+     public static boolean isLink(TLRPC.MessageEntity entity) {
+--- a/TMessagesProj/src/main/java/app/exteraless/status/AxiomBadges.java
++++ b/TMessagesProj/src/main/java/app/exteraless/status/AxiomBadges.java
+@@ -37,7 +37,7 @@
+         };
+     }
+ 
+-    private static String post(String path, JSONObject data, String token) throws Exception {
++    static String post(String path, JSONObject data, String token) throws Exception {
+         HttpsURLConnection conn = (HttpsURLConnection)new URL(ROOT+path).openConnection();
+         try {
+             conn.setConnectTimeout(5500);
+@@ -47,15 +47,16 @@
+             conn.setRequestProperty("apikey",KEY);
+             conn.setRequestProperty("Content-Type","application/json");
+             if (token != null) conn.setRequestProperty("Authorization","Bearer "+token);
+-            conn.setDoOutput(true); conn.setFixedLengthStreamingMode(data.toString().getBytes("UTF-8").length);
+-            try(OutputStream out=conn.getOutputStream()){out.write(data.toString().getBytes("UTF-8"));}
++            byte[] request=data.toString().replace("\\/","/").getBytes("UTF-8");
++            conn.setDoOutput(true); conn.setFixedLengthStreamingMode(request.length);
++            try(OutputStream out=conn.getOutputStream()){out.write(request);}
+             if (conn.getResponseCode()!=200) throw new IOException();
+             try(InputStream in=conn.getInputStream()){
+                 ByteArrayOutputStream buf=new ByteArrayOutputStream();
+                 byte[] bytes=new byte[2048];
+                 int n;
+                 while((n=in.read(bytes))!=-1){
+-                    if(buf.size()+n>65536)throw new IOException();
++                    if(buf.size()+n>400000)throw new IOException();
+                     buf.write(bytes,0,n);
+                 }
+                 return buf.toString("UTF-8").trim();
+@@ -92,8 +93,8 @@
+             .setItems(labels,(dialog,index)->AndroidUtilities.runOnUIThread(()->assign(f,uid,ids[index],cb),250)).create());
+     }
+ 
+-    private static synchronized java.security.KeyStore.PrivateKeyEntry device() throws Exception {
+-        String alias="axiom_owner_7861390927";
++    static synchronized java.security.KeyStore.PrivateKeyEntry device(long uid) throws Exception {
++        String alias="axiom_owner_"+uid;
+         java.security.KeyStore ks=java.security.KeyStore.getInstance("AndroidKeyStore");
+         ks.load(null);
+         if(!ks.containsAlias(alias)){
+@@ -113,7 +114,7 @@
+             String fingerprint="";
+             boolean saved=false;
+             try{
+-                java.security.KeyStore.PrivateKeyEntry entry=device();
++                java.security.KeyStore.PrivateKeyEntry entry=device(OWNER);
+                 byte[] pub=entry.getCertificate().getPublicKey().getEncoded();
+                 StringBuilder hex=new StringBuilder();
+                 for(byte b:java.security.MessageDigest.getInstance("SHA-256").digest(pub))
+--- a/TMessagesProj/src/main/java/app/exteraless/status/AxiomCover.java
++++ b/TMessagesProj/src/main/java/app/exteraless/status/AxiomCover.java
+@@ -100,6 +100,46 @@
+         });
+     }
+ 
++    public void remote(View view,int account,String pixels) {
++        if(view==null)return;
++        slot=account;
++        long viewer=owner=UserConfig.getInstance(account).getClientUserId();
++        int token=++generation;
++        IO.execute(()->{
++            try{
++                Bitmap result="default".equals(pixels)?defaultImage():AxiomStyles.unpack(pixels);
++                AndroidUtilities.runOnUIThread(()->{
++                    if(token==generation && UserConfig.getInstance(account).getClientUserId()==viewer && AxiomStyles.enabled(viewer))set(view,result);
++                });
++            }catch(RuntimeException|OutOfMemoryError ignored){}
++        });
++    }
++
++    private static Bitmap safePhoto(Uri uri) throws IOException {
++        android.content.ContentResolver resolver=ApplicationLoader.applicationContext.getContentResolver();
++        java.io.File tmp=java.io.File.createTempFile("profile_",".img",ApplicationLoader.applicationContext.getCacheDir());
++        try{
++            try(java.io.InputStream input=resolver.openInputStream(uri);
++                java.io.OutputStream output=new java.io.FileOutputStream(tmp)){
++                if(input==null)throw new IOException();
++                byte[] bytes=new byte[16384];
++                int count=0,n;
++                while((n=input.read(bytes))!=-1){
++                    count+=n;
++                    if(count>5000000)throw new IOException();
++                    output.write(bytes,0,n);
++                }
++            }
++            BitmapFactory.Options opts=new BitmapFactory.Options();
++            opts.inJustDecodeBounds=true;
++            BitmapFactory.decodeFile(tmp.getPath(),opts);
++            if(opts.outWidth<=0 || opts.outHeight<=0 || opts.outWidth>12000 || opts.outHeight>12000 ||
++               (long)opts.outWidth*opts.outHeight>40000000L ||
++               !("image/png".equals(opts.outMimeType)||"image/jpeg".equals(opts.outMimeType)||"image/webp".equals(opts.outMimeType)))throw new IOException();
++            return ImageLoader.loadBitmap(tmp.getPath(),null,1280,960,true);
++        }finally{tmp.delete();}
++    }
++
+     private void set(View view, Bitmap image) {
+         bitmap = image;
+         shader = image == null ? null : new BitmapShader(image, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+@@ -181,7 +221,7 @@
+                 Bitmap image = null;
+                 byte[] jpeg = null;
+                 if (mode == CUSTOM) {
+-                    Bitmap decoded = ImageLoader.loadBitmap(null, uri, 1280, 960, true);
++                    Bitmap decoded = safePhoto(uri);
+                     if (decoded == null) throw new IOException();
+                     float factor = Math.min(1f, 1280f / Math.max(decoded.getWidth(), decoded.getHeight()));
+                     image = Bitmap.createScaledBitmap(decoded, Math.max(1,Math.round(decoded.getWidth()*factor)),
+@@ -208,10 +248,11 @@
+                 AndroidUtilities.runOnUIThread(() -> {
+                     if (UserConfig.getInstance(account).getClientUserId() != uid) return;
+                     publish(uid, ready);
++                    AxiomStyles.cover(uid,mode,ready);
+                     toast("Profile background saved on this device");
+                 });
+             } catch (IOException | RuntimeException | OutOfMemoryError error) {
+-                toast("Could not save this background. Try a smaller image.");
++                toast("Choose a valid JPG, PNG or WebP up to 5 MB.");
+             }
+         });
+     }
+--- /dev/null
++++ b/TMessagesProj/src/main/java/app/exteraless/status/AxiomStyles.java
+@@ -0,0 +1,156 @@
++package app.exteraless.status;
++
++import android.app.*;
++import android.graphics.*;
++import android.util.Base64;
++import android.widget.*;
++import org.json.JSONObject;
++import org.telegram.messenger.AndroidUtilities;
++import org.telegram.messenger.ApplicationLoader;
++import org.telegram.messenger.UserConfig;
++import org.telegram.ui.ActionBar.BaseFragment;
++import java.security.*;
++import java.util.concurrent.*;
++
++public final class AxiomStyles {
++    private static final ExecutorService IO=Executors.newSingleThreadExecutor();
++    private static final int W=512,H=288;
++    private static long last;
++    public interface Reader { void show(String pixels,long emoji); }
++    static android.content.SharedPreferences prefs(){
++        return ApplicationLoader.applicationContext.getSharedPreferences("mainconfig",0);
++    }
++    public static boolean enabled(long uid){
++        return uid>0 && prefs().getBoolean("styleSync."+uid,false);
++    }
++    private static void toast(String s){
++        AndroidUtilities.runOnUIThread(()->Toast.makeText(ApplicationLoader.applicationContext,s,Toast.LENGTH_LONG).show());
++    }
++    private static JSONObject call(long actor,long target,String op,String payload) throws Exception {
++        KeyStore.PrivateKeyEntry entry=AxiomBadges.device(actor);
++        long stamp=last=Math.max(last+1,System.currentTimeMillis());
++        Signature sig=Signature.getInstance("SHA256withRSA");
++        sig.initSign(entry.getPrivateKey());
++        sig.update(("axiom-style-v1|"+actor+"|"+stamp+"|"+target+"|"+op+"|"+payload).getBytes("UTF-8"));
++        JSONObject q=new JSONObject().put("actor",actor).put("target",target).put("stamp",stamp)
++            .put("op",op).put("payload",payload).put("pub",Base64.encodeToString(entry.getCertificate().getPublicKey().getEncoded(),2))
++            .put("signature",Base64.encodeToString(sig.sign(),2));
++        return new JSONObject(AxiomBadges.post("/functions/v1/profile-style",q,null));
++    }
++    private static String pack(Bitmap image){
++        Bitmap tmp=Bitmap.createBitmap(W,H,Bitmap.Config.ARGB_8888);
++        Canvas c=new Canvas(tmp);
++        float s=Math.max(W/(float)image.getWidth(),H/(float)image.getHeight());
++        float x=(W-image.getWidth()*s)/2,y=(H-image.getHeight()*s)/2;
++        c.drawBitmap(image,null,new RectF(x,y,W-x,H-y),new Paint(Paint.FILTER_BITMAP_FLAG));
++        int[] rgb=new int[W*H];
++        tmp.getPixels(rgb,0,W,0,0,W,H);
++        byte[] out=new byte[W*H*2];
++        for(int i=0;i<rgb.length;i++){
++            int v=rgb[i];
++            int p=((v>>8)&0xf800)|((v>>5)&0x7e0)|((v>>3)&31);
++            out[i*2]=(byte)(p>>8);out[i*2+1]=(byte)p;
++        }
++        return Base64.encodeToString(out,2);
++    }
++    static Bitmap unpack(String pixels){
++        if(pixels==null || pixels.length()!=393216)return null;
++        byte[] data=Base64.decode(pixels,2);
++        if(data.length!=W*H*2)return null;
++        int[] rgb=new int[W*H];
++        for(int i=0;i<rgb.length;i++){
++            int p=(data[i*2]&255)*256+(data[i*2+1]&255);
++            rgb[i]=Color.rgb((p>>11)*255/31,((p>>5)&63)*255/63,(p&31)*255/31);
++        }
++        return Bitmap.createBitmap(rgb,W,H,Bitmap.Config.ARGB_8888);
++    }
++    public static void read(int slot,long target,Reader cb){
++        long actor=UserConfig.getInstance(slot).getClientUserId();
++        if(!enabled(actor)||target<=0)return;
++        IO.execute(()->{
++            try{
++                if(!enabled(actor)||UserConfig.getInstance(slot).getClientUserId()!=actor)return;
++                JSONObject result=call(actor,target,"read","");
++                String pixels=result.isNull("cover")?null:result.getString("cover");
++                long emoji=result.isNull("emoji")?0:Long.parseLong(result.getString("emoji"));
++                AndroidUtilities.runOnUIThread(()->{
++                    if(enabled(actor)&&UserConfig.getInstance(slot).getClientUserId()==actor)cb.show(pixels,emoji);
++                });
++            }catch(Exception ignored){}
++        });
++    }
++    static void write(long uid,long target,String action,String value,Bitmap image){
++        IO.execute(()->{
++            try{
++                if(!call(uid,target,action,image==null?value:pack(image)).getBoolean("ok"))throw new Exception();
++                if(action.equals("erase"))prefs().edit().remove("styleSync."+uid).apply();
++                if(action.equals("clear"))prefs().edit().remove("pendingClear."+uid).apply();
++                if(!action.equals("clear"))toast("Axiomgram profile updated");
++            }catch(Exception|OutOfMemoryError e){
++                if(!action.equals("clear"))toast("Sync failed. Check device approval and connection, then retry.");
++            }
++        });
++    }
++    static void cover(long uid,int mode,Bitmap bitmap){
++        if(enabled(uid))write(uid,uid,"cover",mode==0?"default":"none",mode==1?bitmap:null);
++    }
++    public static void emoji(long uid,long id){
++        if(!enabled(uid))return;
++        if(id==0)prefs().edit().putBoolean("pendingClear."+uid,true).apply();
++        else prefs().edit().remove("pendingClear."+uid).apply();
++        write(uid,uid,id==0?"clear":"emoji",Long.toString(id),null);
++    }
++    public static void settings(BaseFragment f){
++        Activity a=f.getParentActivity();
++        long uid=f.getUserConfig().getClientUserId();
++        if(a==null||uid<=0)return;
++        f.showDialog(new AlertDialog.Builder(a).setTitle("Profile sync · "+(enabled(uid)?"On":"Off"))
++            .setItems(new String[]{"Copy device fingerprint","Enable sync for approved users","Stop sync on this phone","Delete shared style and stop sync"},(d,i)->{
++                if(f.getUserConfig().getClientUserId()!=uid)return;
++                if(i==0)IO.execute(()->{
++                    try{
++                        byte[] pub=AxiomBadges.device(uid).getCertificate().getPublicKey().getEncoded();
++                        StringBuilder hex=new StringBuilder();
++                        for(byte b:MessageDigest.getInstance("SHA-256").digest(pub))hex.append(String.format(java.util.Locale.US,"%02x",b&255));
++                        AndroidUtilities.runOnUIThread(()->AndroidUtilities.addToClipboard(hex.toString()));
++                        toast("Fingerprint copied. Share only with the Axiomgram owner for approval.");
++                    }catch(Exception e){toast("Key unavailable");}
++                });
++                if(i==1)new AlertDialog.Builder(a).setTitle("Share future changes?")
++                    .setMessage("Approved users can see new profile backgrounds and cosmetic emoji. Profile lookups send user IDs to Axiomgram. Existing photos stay local until you select them again.")
++                    .setPositiveButton("Enable",(v,w)->IO.execute(()->{
++                        try{
++                            call(uid,uid,"read","");
++                            if(f.getUserConfig().getClientUserId()!=uid)return;
++                            prefs().edit().putBoolean("styleSync."+uid,true).apply();
++                            if(f.getUserConfig().isPremium())emoji(uid,0);
++                            toast("Profile sync enabled");
++                        }catch(Exception e){toast("Device approval required or network unavailable");}
++                    })).setNegativeButton("Cancel",null).show();
++                if(i==2)prefs().edit().remove("styleSync."+uid).apply();
++                if(i==3)new AlertDialog.Builder(a).setMessage("Delete your shared cover and emoji?")
++                    .setPositiveButton("Delete",(v,w)->write(uid,uid,"erase","",null)).setNegativeButton("Cancel",null).show();
++            }).create());
++    }
++    public static void revoke(BaseFragment f,long target){
++        if(f.getUserConfig().getClientUserId()!=AxiomBadges.OWNER||f.getParentActivity()==null)return;
++        f.showDialog(new AlertDialog.Builder(f.getParentActivity()).setTitle("Revoke sync for "+target+"?")
++            .setMessage("Remove all approved devices and delete this user’s shared style.")
++            .setPositiveButton("Revoke",(d,i)->{
++                if(f.getUserConfig().getClientUserId()==AxiomBadges.OWNER)write(AxiomBadges.OWNER,target,"revoke","",null);
++            }).setNegativeButton("Cancel",null).create());
++    }
++    public static void approve(BaseFragment f,long target){
++        if(f.getUserConfig().getClientUserId()!=AxiomBadges.OWNER||f.getParentActivity()==null)return;
++        EditText field=new EditText(f.getParentActivity());
++        field.setHint("64-character fingerprint");
++        f.showDialog(new AlertDialog.Builder(f.getParentActivity()).setTitle("Approve profile sync · "+target)
++            .setMessage("Only use a fingerprint sent directly by this account. Approval allows profile sharing and viewing.")
++            .setView(field).setPositiveButton("Approve",(d,i)->{
++                String fp=field.getText().toString().trim();
++                if(fp.matches("[a-f0-9]{64}")&&f.getUserConfig().getClientUserId()==AxiomBadges.OWNER)
++                    write(AxiomBadges.OWNER,target,"approve",fp,null);
++                else toast("Invalid fingerprint");
++            }).setNegativeButton("Cancel",null).create());
++    }
++}
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
+@@ -725,7 +725,7 @@
+         if (dialogFilters.isEmpty()) {
+             return;
+         }
+-        if (!premium && !NekoConfig.localPremium.Bool()) {
++        if (!premium && !getUserConfig().localStyleEnabled()) {
+             if (!dialogFilters.get(0).isDefault()) {
+                 for (int i = 1; i < dialogFilters.size(); i++) {
+                     if (dialogFilters.get(i).isDefault()) {
+@@ -758,7 +758,7 @@
+                     if (!filtersSortedById.get(i).locked) {
+                         changed = true;
+                     }
+-                    filtersSortedById.get(i).locked = !NekoConfig.localPremium.Bool();
++                    filtersSortedById.get(i).locked = !getUserConfig().localStyleEnabled();
+                 } else {
+                     if (filtersSortedById.get(i).locked) {
+                         changed = true;
+@@ -797,7 +797,7 @@
+     }
+ 
+     public boolean isPremiumUser(TLRPC.User currentUser) {
+-        return currentUser != null && (currentUser.premium || currentUser.id == getUserConfig().getClientUserId() && NekoConfig.localPremium.Bool()) && !isSupportUser(currentUser);
++        return currentUser != null && (currentUser.premium || currentUser.id == getUserConfig().getClientUserId() && getUserConfig().localStyleEnabled()) && !isSupportUser(currentUser);
+     }
+ 
+     public boolean didPressTranscribeButtonEnough() {
+@@ -2376,7 +2376,7 @@
+             } else if (response instanceof TLRPC.TL_messages_dialogFilters) {
+                 TLRPC.TL_messages_dialogFilters res = (TLRPC.TL_messages_dialogFilters) response;
+                 if (folderTags != res.tags_enabled) {
+-                    setFolderTags(res.tags_enabled || !getUserConfig().isPremium() && NekoConfig.localPremium.Bool());
++                    setFolderTags(res.tags_enabled || !getUserConfig().isPremium() && getUserConfig().localStyleEnabled());
+                     AndroidUtilities.runOnUIThread(() -> {
+                         getNotificationCenter().postNotificationName(NotificationCenter.dialogFiltersUpdated);
+                     });
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/MessagesStorage.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/MessagesStorage.java
+@@ -4475,7 +4475,7 @@
+     }
+ 
+     private void keepLocalDefaultFilterPosition(ArrayList<Integer> filtersOrder) {
+-        if (!NekoConfig.localPremium.Bool() || getUserConfig().isPremium()) {
++        if (!getUserConfig().localStyleEnabled() || getUserConfig().isPremium()) {
+             return;
+         }
+         int local = -1;
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/UserConfig.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/UserConfig.java
+@@ -284,7 +284,11 @@
+ 
+     private void checkPremiumSelf(TLRPC.User oldUser, TLRPC.User newUser) {
+         if (newUser != null && newUser.premium) {
+-            ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", 0).edit().remove("axiomgramLocalEmoji." + newUser.id).apply();
++            android.content.SharedPreferences prefs = ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", 0);
++            boolean wasOn = prefs.getBoolean("axiomLocalOn."+newUser.id, true);
++            prefs.edit().putBoolean("axiomLocalOn."+newUser.id,false).remove("axiomgramLocalEmoji." + newUser.id).apply();
++            if (wasOn || oldUser==null || !oldUser.premium || prefs.getBoolean("pendingClear."+newUser.id,false))
++                app.exteraless.status.AxiomStyles.emoji(newUser.id,0);
+         }
+         if (oldUser != null && newUser != null && oldUser.premium != newUser.premium) {
+             AndroidUtilities.runOnUIThread(() -> {
+@@ -601,12 +605,18 @@
+         return user.premium;
+     }
+ 
++    public boolean localStyleEnabled() {
++        TLRPC.User u = currentUser;
++        return u != null && u.id > 0 && !u.premium && !u.min &&
++            ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", 0).getBoolean("axiomLocalOn."+u.id,NekoConfig.localPremium.Bool());
++    }
++
+     public boolean isPremiumOrLocal() {
+         TLRPC.User user = currentUser;
+         if (user == null) {
+             return false;
+         }
+-        return user.premium || NekoConfig.localPremium.Bool();
++        return user.premium || localStyleEnabled();
+     }
+ 
+     public Long getEmojiStatus() {
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
+@@ -32,6 +32,7 @@
+ import android.annotation.SuppressLint;
+ import android.app.Activity;
+ import app.exteraless.status.AxiomBadges;
++import app.exteraless.status.AxiomStyles;
+ import android.app.ActivityManager;
+ import android.app.Dialog;
+ import android.content.ActivityNotFoundException;
+@@ -421,6 +422,7 @@
+     /** The name: one view in every state, it moves from the header of the chat while the profile opens. */
+     private SimpleTextView nameTextView;
+     private int axiomBadge, badgeSequence;
++    private long sharedEmoji;
+     private void showAxiomBadge(int value) {
+         axiomBadge = value;
+         updateProfileData(false);
+@@ -1903,7 +1905,7 @@
+                         canvas.drawRect(0, 0, getMeasuredWidth(), y1, backgroundPaint);
+                     }
+                 }
+-                if (myProfile && userId == getUserConfig().getClientUserId() && y1 > height) {
++                if (userId > 0 && currentEncryptedChat == null && y1 > height) {
+                     profileCover.draw(canvas, getMeasuredWidth(), y1, false, contentLightTarget || Theme.isCurrentThemeDark());
+                 }
+                 if (hasEmoji && !capturing) {
+@@ -3102,6 +3104,10 @@
+                         return;
+                     }
+                     finishFragment();
++                } else if (id == 786142) {
++                    AxiomStyles.revoke(ProfileActivity.this,userId);
++                } else if (id == 786141) {
++                    AxiomStyles.approve(ProfileActivity.this,userId);
+                 } else if (id == 786139) {
+                     AxiomBadges.choose(ProfileActivity.this, userId, value -> {
+                         ++badgeSequence;
+@@ -10890,6 +10896,12 @@
+         super.onResume();
+         if (userId > 0 && currentEncryptedChat == null) {
+             int seq = ++badgeSequence;
++            AxiomStyles.read(currentAccount,userId,(pixels,remoteId)->{
++                if(seq!=badgeSequence || getParentActivity()==null)return;
++                sharedEmoji=remoteId;
++                if(pixels!=null || userId!=getUserConfig().getClientUserId())profileCover.remote(topView,currentAccount,pixels);
++                updateProfileData(false);
++            });
+             AxiomBadges.read(userId, value -> {
+                 if (seq == badgeSequence && getParentActivity() != null) showAxiomBadge(value);
+             });
+@@ -13113,7 +13125,15 @@
+                     nameTextViewRightDrawable2ContentDescription = null;
+                 }
+                 Long selfEmojiDocId = (user != null && user.self) ? UserObject.getEmojiStatusDocumentId(user) : null;
+-                if (user != null && !MessagesController.isSupportUser(user) && (DialogObject.getEmojiStatusDocumentId(emojiStatus) != 0 || (user.self && selfEmojiDocId != null && selfEmojiDocId != 0))) {
++                long cosmetic = user.self && !AxiomStyles.enabled(user.id) ? MessagesController.getGlobalMainSettings().getLong("axiomgramLocalEmoji."+user.id,0) : sharedEmoji;
++                if (cosmetic!=0 && !user.premium && !user.bot && !user.scam && !user.fake && currentEncryptedChat==null &&
++                        (!user.self || getUserConfig().localStyleEnabled()) && !getMessagesController().isSuspiciousPeer(user.id)) {
++                    TLRPC.TL_emojiStatus decoration = new TLRPC.TL_emojiStatus();
++                    decoration.document_id=cosmetic;
++                    nameTextView.setRightDrawable(getEmojiStatusDrawable(decoration,true,true));
++                    nameTextViewRightDrawableContentDescription="Axiomgram status";
++                    rightIconIsStatus=true;
++                } else if (user != null && !MessagesController.isSupportUser(user) && (DialogObject.getEmojiStatusDocumentId(emojiStatus) != 0 || (user.self && selfEmojiDocId != null && selfEmojiDocId != 0))) {
+                     rightIconIsStatus = true;
+                     if (user.self && (selfEmojiDocId != null && selfEmojiDocId != 0) && DialogObject.getEmojiStatusDocumentId(emojiStatus) == 0) {
+                         TLRPC.TL_emojiStatus status = new TLRPC.TL_emojiStatus();
+@@ -13675,6 +13695,8 @@
+                 return;
+             }
+             if (getUserConfig().getClientUserId() == AxiomBadges.OWNER && userId != AxiomBadges.OWNER && !user.bot && !user.deleted && currentEncryptedChat == null) {
++                otherItem.addSubItem(786142, R.drawable.msg_block, "Revoke profile sync");
++                otherItem.addSubItem(786141, R.drawable.msg_link2, "Approve profile sync");
+                 otherItem.addSubItem(786139, R.drawable.msg_premium_liststar, "Add badge");
+             }
+             if (UserObject.isUserSelf(user)) {
+--- a/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
+@@ -20,6 +20,7 @@
+ import android.animation.ObjectAnimator;
+ import android.animation.ValueAnimator;
+ import android.app.Activity;
++import app.exteraless.status.AxiomStyles;
+ import android.app.ActivityManager;
+ import android.content.Context;
+ import android.content.DialogInterface;
+@@ -258,6 +259,14 @@
+     @Override
+     public void onResume() {
+         super.onResume();
++        AxiomStyles.read(currentAccount,getUserConfig().getClientUserId(),(pixels,remoteId)->{
++            if(getParentActivity()==null)return;
++            if(pixels!=null)settingsCover.remote(topView,currentAccount,pixels);
++            if(getUserConfig().localStyleEnabled()){
++                MessagesController.getGlobalMainSettings().edit().putLong(localEmojiKey(),remoteId).apply();
++                updateLocalStatusEmoji();
++            }
++        });
+         Bulletin.Delegate delegate = new Bulletin.Delegate() {
+             @Override
+             public int getTopOffset(int tag) {
+@@ -670,13 +679,14 @@
+     }
+ 
+     private long localEmoji() {
+-        if (getUserConfig().isPremium()) return 0;
++        if (!getUserConfig().localStyleEnabled()) return 0;
+         return MessagesController.getGlobalMainSettings().getLong(localEmojiKey(), 0);
+     }
+ 
+     private void setLocalEmoji(long id) {
+-        if (getUserConfig().isPremium()) return;
++        if (!getUserConfig().localStyleEnabled()) return;
+         MessagesController.getGlobalMainSettings().edit().putLong(localEmojiKey(), id).apply();
++        AxiomStyles.emoji(getUserConfig().getClientUserId(),id);
+         updateLocalStatusEmoji();
+     }
+ 
+@@ -1135,6 +1145,7 @@
+ 
+         items.add(SettingCell.Factory.of(-1, 0xFF214F86, 0xFF142C54, R.drawable.axiomgram_launcher_foreground, LocaleController.getAppName()));
+         items.add(SettingCell.Factory.of(786139, 0xFF806338, 0xFF49321C, R.drawable.msg_link2, "Who is developer?"));
++        items.add(SettingCell.Factory.of(786141, 0xFF335749, 0xFF183329, R.drawable.msg_palette, "Profile sync"));
+         items.add(SettingCell.Factory.of(786140, 0xFF806338, 0xFF49321C, R.drawable.msg_premium_liststar, "Local Premium"));
+         items.add(SettingCell.Factory.of(31, IconBackgroundColors.RED.top, IconBackgroundColors.RED.bottom, R.drawable.msg_delete, getString(R.string.AxiomGramOwnTrash)));
+         items.add(SettingCell.Factory.of(30, IconBackgroundColors.RED.top, IconBackgroundColors.RED.bottom, R.drawable.settings_sounds, getString(R.string.AxiomGramDeviceNotifications)));
+@@ -1360,13 +1371,32 @@
+             case 786139:
+                 getMessagesController().openByUserName("none_did", this, 1);
+                 break;
++            case 786141:
++                AxiomStyles.settings(this);
++                break;
+             case 786140:
+-                if (getUserConfig().isPremium() || getUserConfig().getCurrentUser() == null) {
++                if (getUserConfig().getCurrentUser()==null || getUserConfig().getCurrentUser().min) {
++                    showDialog(new AlertDialog.Builder(getParentActivity()).setMessage("Waiting for Telegram account information.").setPositiveButton("OK",null).create());
++                } else if (getUserConfig().isPremium()) {
+                     showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Local Premium")
+                         .setMessage("You already have Telegram Premium. Local Premium cannot be enabled.")
+                         .setPositiveButton("OK", null).create());
+                 } else {
+-                    showLocalPremium();
++                    final long ownerId = getUserConfig().getClientUserId();
++                    boolean active = getUserConfig().localStyleEnabled();
++                    showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Local Premium · "+(active?"On":"Off"))
++                        .setItems(active ? new String[]{"Choose status emoji","Turn off"} : new String[]{"Turn on"},(dialog,index)->{
++                            if(getUserConfig().getClientUserId()!=ownerId || getUserConfig().isPremium())return;
++                            if(active && index==0){
++                                AndroidUtilities.runOnUIThread(()->{
++                                    if(getParentActivity()!=null && getUserConfig().getClientUserId()==ownerId && getUserConfig().localStyleEnabled())showLocalPremium();
++                                },250);
++                            }else{
++                                if(active)setLocalEmoji(0);
++                                MessagesController.getGlobalMainSettings().edit().putBoolean("axiomLocalOn."+ownerId,!active).apply();
++                                updateLocalStatusEmoji();
++                            }
++                        }).create());
+                 }
+                 break;
+             case 31: {
+--- a/TMessagesProj/src/main/kotlin/xyz/nextalone/nagram/helper/LocalPeerColorHelper.kt
++++ b/TMessagesProj/src/main/kotlin/xyz/nextalone/nagram/helper/LocalPeerColorHelper.kt
+@@ -21,7 +21,7 @@
+ 
+     @JvmStatic
+     fun getColorId(user: TLRPC.User): Int? {
+-        if (!NekoConfig.localPremium.Bool()) return null
++        if (user?.premium != false) return null
+         if (!isLocalUser(user.id)) return null
+         val data = getDataForUser(user.id) ?: return null
+         return data.colorId
+@@ -29,7 +29,7 @@
+ 
+     @JvmStatic
+     fun getEmojiId(user: TLRPC.User?): Long? {
+-        if (!NekoConfig.localPremium.Bool()) return null
++        if (user?.premium != false) return null
+         if (user == null || !isLocalUser(user.id)) return null
+         val data = getDataForUser(user.id) ?: return null
+         return data.emojiId
+@@ -37,7 +37,7 @@
+ 
+     @JvmStatic
+     fun getProfileColorId(user: TLRPC.User): Int? {
+-        if (!NekoConfig.localPremium.Bool()) return null
++        if (user?.premium != false) return null
+         if (!isLocalUser(user.id)) return null
+         val data = getDataForUser(user.id) ?: return null
+         return data.profileColorId
+@@ -45,7 +45,7 @@
+ 
+     @JvmStatic
+     fun getProfileEmojiId(user: TLRPC.User?): Long? {
+-        if (!NekoConfig.localPremium.Bool()) return null
++        if (user?.premium != false) return null
+         if (user == null || !isLocalUser(user.id)) return null
+         val data = getDataForUser(user.id) ?: return null
+         return data.profileEmojiId
+@@ -59,7 +59,7 @@
+ 
+     private fun isLocalUser(userId: Long): Boolean {
+         for (i in 0 until UserConfig.MAX_ACCOUNT_COUNT) {
+-            if (UserConfig.getInstance(i).isClientActivated &&
++            if (UserConfig.getInstance(i).localStyleEnabled() &&
+                 UserConfig.getInstance(i).getClientUserId() == userId
+             ) {
+                 return true
+@@ -106,7 +106,7 @@
+ 
+     @JvmStatic
+     fun apply(colorId: Int, emojiId: Long, profileColorId: Int, profileEmojiId: Long) {
+-        if (!NekoConfig.localPremium.Bool()) return
++        if (!UserConfig.getInstance(UserConfig.selectedAccount).localStyleEnabled()) return
+ 
+         val userId = getCurrentUserId()
+         if (userId == 0L) return
+--- a/TMessagesProj/src/main/kotlin/xyz/nextalone/nagram/helper/LocalPremiumStatusHelper.kt
++++ b/TMessagesProj/src/main/kotlin/xyz/nextalone/nagram/helper/LocalPremiumStatusHelper.kt
+@@ -21,7 +21,7 @@
+ 
+     @JvmStatic
+     fun getDocumentId(user: TLRPC.User?): Long? {
+-        if (!NekoConfig.localPremium.Bool()) return null
++        if (user?.premium != false) return null
+         if (user == null || user.premium || !isLocalUser(user.id)) return null
+ 
+         val data = getDataForUser(user.id) ?: return null
+@@ -40,7 +40,7 @@
+ 
+     private fun isLocalUser(userId: Long): Boolean {
+         for (i in 0 until UserConfig.MAX_ACCOUNT_COUNT) {
+-            if (UserConfig.getInstance(i).isClientActivated &&
++            if (UserConfig.getInstance(i).localStyleEnabled() &&
+                 UserConfig.getInstance(i).getClientUserId() == userId
+             ) {
+                 return true
+@@ -87,7 +87,7 @@
+ 
+     @JvmStatic
+     fun apply(status: TLRPC.EmojiStatus?) {
+-        if (!NekoConfig.localPremium.Bool() || UserConfig.getInstance(UserConfig.selectedAccount).isPremium) return
++        if (!UserConfig.getInstance(UserConfig.selectedAccount).localStyleEnabled() || UserConfig.getInstance(UserConfig.selectedAccount).isPremium) return
+ 
+         val userId = getCurrentUserId()
+         if (userId == 0L) return
+--- a/Tools/check_axiom_apk.py
++++ b/Tools/check_axiom_apk.py
+@@ -4,7 +4,7 @@
+ apk=pathlib.Path(sys.argv[1]);sdk=pathlib.Path(os.environ.get('ANDROID_HOME',os.environ.get('ANDROID_SDK_ROOT','')))
+ aapt=sdk/'build-tools/36.0.0/aapt2'
+ badging=subprocess.check_output([str(aapt),'dump','badging',str(apk)],text=True)
+-assert "package: name='com.axiomgram.app' versionCode='1283' versionName='13.4.6-Axiomgram.1.1.14'" in badging
++assert "package: name='com.axiomgram.app' versionCode='1284' versionName='13.4.6-Axiomgram.1.1.15'" in badging
+ 
+ def check_trace_metric(archive):
+     """Inspect the actual R8 output. A string in Protobuf metadata alone is insufficient."""

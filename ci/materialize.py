@@ -57,6 +57,8 @@ verify(CI/'pins.b64',lock['pins_sha256'])
 verify(CI/'badge.patch',lock['badge_sha256'])
 subprocess.run(['git','apply','--whitespace=error',str(CI/'badge.patch')],cwd=dest,check=True)
 cover.with_name('axiom_pins.webp').write_bytes(base64.b64decode((CI/'pins.b64').read_bytes(),validate=True))
+verify(CI/'style.patch',lock['style_sha256'])
+subprocess.run(['git','apply','--whitespace=error',str(CI/'style.patch')],cwd=dest,check=True)
 # Use only this app's Firebase registration; remove inherited variant configs.
 firebase = json.loads((CI/'firebase/google-services.json').read_text())
 clients = firebase.get('client', [])
@@ -67,8 +69,8 @@ for inherited in (dest/'TMessagesProj').rglob('google-services.json'):
 (dest/'TMessagesProj/google-services.json').write_text(json.dumps(firebase, indent=2)+'\n')
 # Export before installing dependencies or creating any private build configuration.
 out=repo/'output';out.mkdir(exist_ok=True)
-with zipfile.ZipFile(out/'Axiomgram-1283-source.zip','w',zipfile.ZIP_DEFLATED,compresslevel=6) as z:
+with zipfile.ZipFile(out/'Axiomgram-1284-source.zip','w',zipfile.ZIP_DEFLATED,compresslevel=6) as z:
     for p in sorted(dest.rglob('*')):
-        if p.is_file():z.write(p,'Axiomgram-1283/'+p.relative_to(dest).as_posix())
+        if p.is_file():z.write(p,'Axiomgram-1284/'+p.relative_to(dest).as_posix())
 print('Verified pinned source and overlay materialized:',dest)
 
