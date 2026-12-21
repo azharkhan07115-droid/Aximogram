@@ -1,0 +1,9 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <application android:theme="@android:style/Theme.Material.Light">
+        <activity android:name="org.telegram.messenger.ProbeActivity" android:exported="true"/>
+        <service android:name="org.telegram.messenger.NotificationsService" android:exported="false" android:foregroundServiceType="remoteMessaging"/>
+    </application>
+</manifest>

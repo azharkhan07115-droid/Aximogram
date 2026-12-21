@@ -1,0 +1,57 @@
+name: Offline Android cover and notification tests
+on:
+  push:
+    branches: [main]
+    paths: ['tests/android-probe/**', '.github/workflows/component-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - name: Materialize verified sources
+        run: python3 ci/materialize.py "$RUNNER_TEMP/axiomgram"
+      - name: Compile isolated emulator fixture
+        working-directory: tests/android-probe
+        run: |
+          python3 prepare.py "$RUNNER_TEMP/axiomgram"
+          gradle --no-daemon assembleDebug
+      - name: Prepare KVM and test commands
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          cat > check.sh <<'SH'
+          set -eu
+          adb install -g tests/android-probe/build/outputs/apk/debug/*.apk
+          adb logcat -c
+          adb shell am start -W -n dev.axiom.probe/org.telegram.messenger.ProbeActivity
+          for i in $(seq 1 40); do
+            if adb logcat -d -s AxiomProbe:I | grep -q PASSED; then
+              adb logcat -d -s AxiomProbe:I
+              exit 0
+            fi
+            sleep 1
+          done
+          adb logcat -d -s AxiomProbe:I AndroidRuntime:E ActivityManager:W | tail -100
+          exit 1
+          SH
+      - name: Exercise the production storage, rendering and service classes
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          disable-animations: true
+          script: bash check.sh
