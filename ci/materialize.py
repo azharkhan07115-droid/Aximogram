@@ -45,6 +45,13 @@ subprocess.run(['git','apply',str(CI/'startup.patch')],cwd=dest,check=True)
 verify(CI/'immediate-send.patch', lock['immediate_send_sha256'])
 subprocess.run(['git','apply','--check',str(CI/'immediate-send.patch')],cwd=dest,check=True)
 subprocess.run(['git','apply',str(CI/'immediate-send.patch')],cwd=dest,check=True)
+verify(CI/'appearance.patch', lock['appearance_sha256'])
+verify(CI/'seaside.jpg', lock['seaside_sha256'])
+subprocess.run(['git','apply','--check',str(CI/'appearance.patch')],cwd=dest,check=True)
+subprocess.run(['git','apply',str(CI/'appearance.patch')],cwd=dest,check=True)
+cover=dest/'TMessagesProj/src/main/res/drawable-nodpi/axiom_seaside.jpg'
+cover.parent.mkdir(exist_ok=True,parents=True)
+shutil.copyfile(CI/'seaside.jpg',cover)
 # Use only this app's Firebase registration; remove inherited variant configs.
 firebase = json.loads((CI/'firebase/google-services.json').read_text())
 clients = firebase.get('client', [])
@@ -55,8 +62,8 @@ for inherited in (dest/'TMessagesProj').rglob('google-services.json'):
 (dest/'TMessagesProj/google-services.json').write_text(json.dumps(firebase, indent=2)+'\n')
 # Export before installing dependencies or creating any private build configuration.
 out=repo/'output';out.mkdir(exist_ok=True)
-with zipfile.ZipFile(out/'Axiomgram-1281-source.zip','w',zipfile.ZIP_DEFLATED,compresslevel=6) as z:
+with zipfile.ZipFile(out/'Axiomgram-1282-source.zip','w',zipfile.ZIP_DEFLATED,compresslevel=6) as z:
     for p in sorted(dest.rglob('*')):
-        if p.is_file():z.write(p,'Axiomgram-1281/'+p.relative_to(dest).as_posix())
+        if p.is_file():z.write(p,'Axiomgram-1282/'+p.relative_to(dest).as_posix())
 print('Verified pinned source and overlay materialized:',dest)
 

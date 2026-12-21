@@ -1,0 +1,881 @@
+--- a/TMessagesProj/build.gradle
++++ b/TMessagesProj/build.gradle
+@@ -28,8 +28,8 @@
+ def buildTimestamp = System.getenv('BUILD_TIMESTAMP') ?: '0'
+ def commitId = System.getenv('COMMIT_ID')
+ def shortCommit = commitId?.take(7) ?: ''
+-def verName = "${APP_VERSION_NAME}-Axiomgram.1.1.12"
+-def verCode = 1281
++def verName = "${APP_VERSION_NAME}-Axiomgram.1.1.13"
++def verCode = 1282
+ 
+ def officialVer = APP_VERSION_NAME
+ def officialCode = APP_VERSION_CODE
+--- a/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraSettingsActivity.java
++++ b/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraSettingsActivity.java
+@@ -31,6 +31,7 @@
+ 
+     private int categoriesHeaderRow;
+     private int generalRow;
++    private int glassRow;
+     private int appearanceRow;
+     private int chatsRow;
+     private int privacyRow;
+@@ -49,6 +50,7 @@
+         categoriesHeaderRow = addRow("categoriesHeader");
+         generalRow = addRow("general");
+         appearanceRow = addRow("appearance");
++        glassRow = android.os.Build.VERSION.SDK_INT >= 31 ? addRow("axiomLiquidGlass") : -1;
+         chatsRow = addRow("chats");
+         privacyRow = addRow("privacy");
+         aiRow = addRow("ai");
+@@ -167,6 +169,8 @@
+             app.exteraless.status.AxiomControlClient.showConnectionSettings(getParentActivity());
+         } else if (position == generalRow) {
+             presentFragment(new OpenExteraGeneralActivity());
++        } else if (position == glassRow) {
++            org.telegram.messenger.LiteMode.chooseGlass(getParentActivity());
+         } else if (position == appearanceRow) {
+             presentFragment(new OpenExteraAppearanceActivity());
+         } else if (position == chatsRow) {
+@@ -215,6 +219,8 @@
+                         cell.setTextAndIcon("Control Center connection", R.drawable.cloud_sync, false);
+                     } else if (position == generalRow) {
+                         cell.setTextAndIcon(getString(R.string.OpenExteraGeneral), R.drawable.msg_media, true);
++                    } else if (position == glassRow) {
++                        cell.setTextAndIcon("Liquid Glass", R.drawable.msg_theme, true);
+                     } else if (position == appearanceRow) {
+                         cell.setTextAndIcon(getString(R.string.OpenExteraAppearance), R.drawable.msg_theme, true);
+                     } else if (position == chatsRow) {
+--- a/TMessagesProj/src/main/java/app/exteraless/status/AxiomControlClient.java
++++ b/TMessagesProj/src/main/java/app/exteraless/status/AxiomControlClient.java
+@@ -134,7 +134,7 @@
+                     if(session!=generation)throw new java.io.IOException("Account changed");
+                     secrets.write("gate_"+account,AxiomAccessState.project(verified).toString());
+                 }
+-                JSONObject credentials=auth;AUXILIARY.execute(()->syncOptionalData(account,base,credentials));
++                if(fullSync){JSONObject credentials=auth;AUXILIARY.execute(()->syncOptionalData(account,base,credentials));}
+             }catch(Exception error){failure=error;AxiomDeviceDiagnostics.connectionFailure(context,account,error);}
+             JSONObject result=verified,credentials=auth;long resultUser=backendUser;Exception error=failure;
+             handler.post(()->{
+--- /dev/null
++++ b/TMessagesProj/src/main/java/app/exteraless/status/AxiomCover.java
+@@ -0,0 +1,243 @@
++package app.exteraless.status;
++
++import android.app.Activity;
++import android.app.AlertDialog;
++import android.content.ContentValues;
++import android.content.Context;
++import android.content.Intent;
++import android.database.Cursor;
++import android.database.sqlite.SQLiteDatabase;
++import android.database.sqlite.SQLiteOpenHelper;
++import android.graphics.*;
++import android.net.Uri;
++import android.view.View;
++import android.widget.Toast;
++import java.io.ByteArrayOutputStream;
++import java.io.IOException;
++import java.util.WeakHashMap;
++import java.util.concurrent.Executors;
++import java.util.concurrent.Executor;
++import org.telegram.messenger.AndroidUtilities;
++import org.telegram.messenger.ApplicationLoader;
++import org.telegram.messenger.ImageLoader;
++import org.telegram.messenger.R;
++import org.telegram.messenger.UserConfig;
++import org.telegram.ui.ActionBar.BaseFragment;
++
++/** Local header artwork only. Never modifies the account's Telegram avatar. */
++public final class AxiomCover {
++    public static final int PICK = 28461;
++    private static final int DEFAULT = 0, CUSTOM = 1, NONE = 2;
++    private static final Executor IO = Executors.newSingleThreadExecutor();
++    private static Store store;
++    private static Bitmap bundled;
++    private static final WeakHashMap<View,AxiomCover> views = new WeakHashMap<>();
++    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
++    private final Matrix matrix = new Matrix();
++    private final RectF bounds = new RectF();
++    private Bitmap bitmap;
++    private BitmapShader shader;
++    private long owner;
++    private int slot;
++    private int generation;
++
++    private static final class Store extends SQLiteOpenHelper {
++        Store(Context context) { super(context, "axiom_covers.db", null, 1); }
++        @Override public void onCreate(SQLiteDatabase db) {
++            db.execSQL("CREATE TABLE covers(uid INTEGER PRIMARY KEY, mode INTEGER NOT NULL, image BLOB)");
++        }
++        @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
++            throw new IllegalStateException("Unsupported cover database version");
++        }
++    }
++
++    private static SQLiteDatabase database() {
++        if (store == null) store = new Store(ApplicationLoader.applicationContext);
++        return store.getWritableDatabase();
++    }
++
++    private static Bitmap defaultImage() {
++        if (bundled == null) bundled = BitmapFactory.decodeResource(
++            ApplicationLoader.applicationContext.getResources(), R.drawable.axiom_seaside);
++        return bundled;
++    }
++
++    private static Bitmap read(long uid) {
++        try (Cursor c = database().rawQuery("SELECT mode,image FROM covers WHERE uid=?",
++                new String[]{Long.toString(uid)})) {
++            if (c.moveToFirst()) {
++                if (c.getInt(0) == NONE) return null;
++                byte[] data = c.getBlob(1);
++                if (data != null) {
++                    Bitmap image = BitmapFactory.decodeByteArray(data, 0, data.length);
++                    if (image != null) return image;
++                }
++            }
++            return defaultImage();
++        }
++    }
++
++    public void bind(View view, int account) {
++        if (view == null) return;
++        long id = UserConfig.getInstance(account).getClientUserId();
++        if (owner == id && slot == account && views.get(view) == this) return;
++        views.put(view, this);
++        owner = id;
++        slot = account;
++        set(view, null);
++        int token = ++generation;
++        if (id <= 0) return;
++        IO.execute(() -> {
++            try {
++                Bitmap image = read(id);
++                AndroidUtilities.runOnUIThread(() -> {
++                    if (generation == token && views.get(view) == this &&
++                            UserConfig.getInstance(account).getClientUserId() == id) set(view, image);
++                });
++            } catch (RuntimeException | OutOfMemoryError ignored) {
++                // A failed decode leaves the native profile background visible.
++            }
++        });
++    }
++
++    private void set(View view, Bitmap image) {
++        bitmap = image;
++        shader = image == null ? null : new BitmapShader(image, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
++        paint.setShader(shader);
++        view.invalidate();
++    }
++
++    public void draw(Canvas canvas, int width, int height, boolean card, boolean dark) {
++        if (bitmap == null || shader == null || width <= 0 || height <= 0 ||
++                UserConfig.getInstance(slot).getClientUserId() != owner) return;
++        float x = card ? AndroidUtilities.dp(12) : 0;
++        float y = card ? AndroidUtilities.dp(2) : 0;
++        bounds.set(x, y, width - x, height - (card ? AndroidUtilities.dp(10) : 0));
++        if (bounds.isEmpty()) return;
++        float radius = card ? AndroidUtilities.dp(22) : 0;
++        float scale = Math.max(bounds.width()/bitmap.getWidth(), bounds.height()/bitmap.getHeight());
++        matrix.setScale(scale,scale);
++        matrix.postTranslate(bounds.centerX() - bitmap.getWidth()*scale*.5f,
++                bounds.centerY() - bitmap.getHeight()*scale*.5f);
++        shader.setLocalMatrix(matrix);
++        paint.setShader(shader);
++        paint.setColor(Color.WHITE);
++        canvas.drawRoundRect(bounds, radius, radius, paint);
++        paint.setShader(null);
++        paint.setColor(dark ? 0x8008192D : 0x85FFFFFF);
++        canvas.drawRoundRect(bounds, radius, radius, paint);
++    }
++
++    public static void choose(BaseFragment fragment) {
++        Activity a = fragment.getParentActivity();
++        if (a == null || a.isFinishing()) return;
++        int account = fragment.getCurrentAccount();
++        long id = fragment.getUserConfig().getClientUserId();
++        if (id <= 0) return;
++        IO.execute(() -> {
++            try (Cursor c = database().rawQuery("SELECT mode FROM covers WHERE uid=?",
++                    new String[]{String.valueOf(id)})) {
++                int selected = c.moveToFirst() ? c.getInt(0) : DEFAULT;
++                AndroidUtilities.runOnUIThread(() -> {
++                    if (fragment.getParentActivity() != a || a.isFinishing() || a.isDestroyed()
++                            || fragment.getUserConfig().getClientUserId() != id) return;
++                    fragment.showDialog(new AlertDialog.Builder(a)
++                        .setTitle("Profile background")
++                        .setSingleChoiceItems(new String[]{"Default · Seaside", "Custom · Choose photo", "No background"},
++                            selected, (dialog, which) -> {
++                                dialog.dismiss();
++                                if (which != CUSTOM) {
++                                    save(account, id, which, null);
++                                    return;
++                                }
++                                try {
++                                    Intent picker = new Intent(Intent.ACTION_GET_CONTENT).setType("image/*")
++                                        .addCategory(Intent.CATEGORY_OPENABLE)
++                                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
++                                    fragment.startActivityForResult(picker, PICK);
++                                } catch (RuntimeException ex) { toast("Could not open the photo picker"); }
++                            })
++                        .setNegativeButton(android.R.string.cancel, null).create());
++                });
++            } catch (RuntimeException ex) { toast("Could not load background settings"); }
++        });
++    }
++
++    public static void picked(BaseFragment fragment, long expectedId, int result, Intent data) {
++        if (result != Activity.RESULT_OK || data == null || expectedId <= 0 ||
++                fragment.getUserConfig().getClientUserId() != expectedId) return;
++        Uri uri = data.getData();
++        if (uri == null || !"content".equals(uri.getScheme())) {
++            toast("Choose an image from Photos or Files");
++            return;
++        }
++        save(fragment.getCurrentAccount(), expectedId, CUSTOM, uri);
++    }
++
++    private static void save(int account, long uid, int mode, Uri uri) {
++        IO.execute(() -> {
++            try {
++                if (UserConfig.getInstance(account).getClientUserId() != uid) return;
++                Bitmap image = null;
++                byte[] jpeg = null;
++                if (mode == CUSTOM) {
++                    Bitmap decoded = ImageLoader.loadBitmap(null, uri, 1280, 960, true);
++                    if (decoded == null) throw new IOException();
++                    float factor = Math.min(1f, 1280f / Math.max(decoded.getWidth(), decoded.getHeight()));
++                    image = Bitmap.createScaledBitmap(decoded, Math.max(1,Math.round(decoded.getWidth()*factor)),
++                            Math.max(1,Math.round(decoded.getHeight()*factor)), true);
++                    ByteArrayOutputStream out = new ByteArrayOutputStream();
++                    if (!image.compress(Bitmap.CompressFormat.JPEG, 87, out) || out.size() > 1500000)
++                        throw new IOException();
++                    jpeg = out.toByteArray();
++                } else if (mode == DEFAULT) {
++                    image = defaultImage();
++                }
++                if (UserConfig.getInstance(account).getClientUserId() != uid) return;
++                SQLiteDatabase db = database();
++                if (mode == DEFAULT) {
++                    db.delete("covers","uid=?",new String[]{String.valueOf(uid)});
++                } else {
++                    ContentValues row = new ContentValues();
++                    row.put("uid", uid);
++                    row.put("mode", mode);
++                    row.put("image", jpeg);
++                    db.replaceOrThrow("covers", null, row);
++                }
++                Bitmap ready = image;
++                AndroidUtilities.runOnUIThread(() -> {
++                    if (UserConfig.getInstance(account).getClientUserId() != uid) return;
++                    publish(uid, ready);
++                    toast("Profile background saved on this device");
++                });
++            } catch (IOException | RuntimeException | OutOfMemoryError error) {
++                toast("Could not save this background. Try a smaller image.");
++            }
++        });
++    }
++
++    private static void publish(long id, Bitmap image) {
++        for (java.util.Map.Entry<View,AxiomCover> entry : views.entrySet()) {
++            View view = entry.getKey();
++            AxiomCover cover = entry.getValue();
++            if (view != null && cover.owner == id) {
++                cover.generation++;
++                cover.set(view, image);
++            }
++        }
++    }
++
++    public static void clear(long id) {
++        if (id <= 0) return;
++        AndroidUtilities.runOnUIThread(() -> publish(id, null));
++        IO.execute(() -> {
++            try { database().delete("covers", "uid=?", new String[]{String.valueOf(id)}); }
++            catch (RuntimeException ignored) { }
++        });
++    }
++
++    private static void toast(String text) {
++        AndroidUtilities.runOnUIThread(() -> Toast.makeText(ApplicationLoader.applicationContext,
++                text, Toast.LENGTH_SHORT).show());
++    }
++}
+--- a/TMessagesProj/src/main/java/app/exteraless/status/AxiomServiceGate.java
++++ b/TMessagesProj/src/main/java/app/exteraless/status/AxiomServiceGate.java
+@@ -35,10 +35,9 @@
+     private final Runnable poll=this::refresh;
+     private final ConnectivityManager connectivity;
+     private final ConnectivityManager.NetworkCallback networkCallback=new ConnectivityManager.NetworkCallback(){
+-        @Override public void onLost(Network network){handler.post(()->connectionLost=true);}
+-        @Override public void onAvailable(Network network){handler.post(()->{if(running){if(connectionLost){failures=0;nextCheck=0;controlClient.networkRestored();}else controlClient.reconnectLive();connectionLost=false;refresh();}});}
++        @Override public void onAvailable(Network network){handler.post(()->{if(running){controlClient.reconnectLive();refresh();}});}
+     };
+-    private boolean running,checking,enabled,registered,connectionLost;
++    private boolean running,checking,enabled,registered;
+     private int failures;
+     private long nextCheck;
+     private AxiomEndpointConfig endpoint;
+--- a/TMessagesProj/src/main/java/app/exteraless/status/AxiomSyncJobService.java
++++ b/TMessagesProj/src/main/java/app/exteraless/status/AxiomSyncJobService.java
+@@ -17,7 +17,7 @@
+         AxiomControlClient.runInBackground(getApplicationContext(), delay -> main.post(() -> {
+             if (!Long.valueOf(session).equals(sessions.get(params.getJobId()))) return;
+             sessions.remove(params.getJobId());
+-            AxiomBackgroundSync.scheduleNext(this, delay);
++            // The persisted hourly job already covers the next run. Avoid a second retry chain.
+             jobFinished(params, false);
+         }));
+         return true;
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java
+@@ -78,7 +78,7 @@
+ 
+     public static ApplicationLoader applicationLoaderInstance;
+ 
+-    private static PendingIntent pendingIntent;
++
+ 
+     @SuppressLint("StaticFieldLeak")
+     public static volatile Context applicationContext;
+@@ -585,38 +585,37 @@
+             editor.apply();
+             ConnectionsManager.getInstance(UserConfig.selectedAccount).setPushConnectionEnabled(enabled);
+         }
+-        if (enabled) {
+-            AndroidUtilities.runOnUIThread(() -> {
+-                try {
+-                    Log.d("TFOSS", "Starting push service...");
+-                    applicationContext.startForegroundService(new Intent(applicationContext, NotificationsService.class));
+-
+-                    Log.d("TFOSS", "Trying to start push service every 10 minutes");
+-                    // Telegram-FOSS: unconditionally enable push service
+-                    AlarmManager am = (AlarmManager) applicationContext.getSystemService(Context.ALARM_SERVICE);
+-                    Intent i = new Intent(applicationContext, NotificationsService.class);
+-                    pendingIntent = PendingIntent.getForegroundService(applicationContext, 0, i, PendingIntent.FLAG_IMMUTABLE);
+-
+-                    am.cancel(pendingIntent);
+-                    am.setInexactRepeating(AlarmManager.RTC_WAKEUP, System.currentTimeMillis(), 10 * 60 * 1000, pendingIntent);
+-                } catch (Throwable e) {
+-                    Log.e("TFOSS", "Failed to start push service");
+-                }
+-            });
+-
+-        } else AndroidUtilities.runOnUIThread(() -> {
+-            applicationContext.stopService(new Intent(applicationContext, NotificationsService.class));
+-
+-            PendingIntent pintent = PendingIntent.getService(applicationContext, 0, new Intent(applicationContext, NotificationsService.class), PendingIntent.FLAG_MUTABLE);
+-            AlarmManager alarm = (AlarmManager)applicationContext.getSystemService(Context.ALARM_SERVICE);
+-            alarm.cancel(pintent);
+-            if (pendingIntent != null) {
+-                alarm.cancel(pendingIntent);
+-            }
+-            PendingIntent foregroundIntent = PendingIntent.getForegroundService(applicationContext, 0, new Intent(applicationContext, NotificationsService.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_NO_CREATE);
+-            if (foregroundIntent != null) {
+-                alarm.cancel(foregroundIntent);
+-                foregroundIntent.cancel();
++        AndroidUtilities.runOnUIThread(() -> {
++            Intent service = new Intent(applicationContext, NotificationsService.class);
++            // Cancel both historical tokens, including an alarm left by an older APK.
++            try {
++                AlarmManager alarms = (AlarmManager) applicationContext.getSystemService(Context.ALARM_SERVICE);
++                PendingIntent old = PendingIntent.getService(applicationContext, 0, service,
++                        PendingIntent.FLAG_NO_CREATE | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0));
++                if (old != null) {
++                    alarms.cancel(old);
++                    old.cancel();
++                }
++                if (Build.VERSION.SDK_INT >= 26) {
++                    PendingIntent alarm = PendingIntent.getForegroundService(applicationContext, 0, service,
++                            PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_NO_CREATE);
++                    if (alarm != null) {
++                        alarms.cancel(alarm);
++                        alarm.cancel();
++                    }
++                }
++            } catch (RuntimeException e) {
++                Log.w("TFOSS", "Legacy alarm cancellation failed", e);
++            }
++            try {
++                if (!enabled) {
++                    applicationContext.stopService(service);
++                } else if (!NotificationsService.active) {
++                    if (Build.VERSION.SDK_INT >= 26) applicationContext.startForegroundService(service);
++                    else applicationContext.startService(service);
++                }
++            } catch (RuntimeException e) {
++                Log.w("TFOSS", "Cannot change push service state", e);
+             }
+         });
+     }
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/LiteMode.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/LiteMode.java
+@@ -103,6 +103,32 @@
+ 
+     private static int value;
+     private static boolean loaded;
++    private static int lensStrength = 2;
++
++    // Called during view construction too. Never trigger recursive preference loads here.
++    public static int glassLevel() {
++        if (!isBlurSupported() || lastPowerSaverApplied) return 0;
++        if (loaded && (value & FLAG_LIQUID_GLASS) == 0) return 0;
++        return lensStrength;
++    }
++
++    public static void chooseGlass(android.app.Activity activity) {
++        if (activity == null || activity.isFinishing() || !isBlurSupported()) return;
++        int current = isEnabledSetting(FLAG_LIQUID_GLASS) ? lensStrength : 0;
++        new android.app.AlertDialog.Builder(activity)
++            .setTitle("Liquid Glass")
++            .setSingleChoiceItems(new String[]{"Off", "Subtle", "Balanced", "Strong"}, current, (dialog, which) -> {
++                if (which > 0) {
++                    lensStrength = which;
++                    MessagesController.getGlobalMainSettings().edit().putInt("axiomLensStrength", which).apply();
++                }
++                toggleFlag(FLAG_LIQUID_GLASS, which > 0);
++                if (which > 0 && !isEnabledSetting(FLAG_CHAT_BLUR)) toggleFlag(FLAG_CHAT_BLUR, true);
++                GlassEngine.getCurrentGlassSettings();
++                activity.getWindow().getDecorView().invalidate();
++                dialog.dismiss();
++            }).setNegativeButton(android.R.string.cancel, null).show();
++    }
+ 
+     public static int getValue() {
+         return getValue(false);
+@@ -348,12 +374,20 @@
+ 
+         int prevValue = value;
+         value = preferences.getInt("lite_mode6", defaultValue);
++        if (isBlurSupported()) {
++            lensStrength = Math.max(1, Math.min(3, preferences.getInt("axiomLensStrength", 2)));
++            if (!preferences.contains("axiomLensStrength")) {
++                value |= FLAG_LIQUID_GLASS | FLAG_CHAT_BLUR;
++                preferences.edit().putInt("lite_mode6", value).putInt("axiomLensStrength", lensStrength).apply();
++            }
++        }
+         if (loaded) {
+             onFlagsUpdate(prevValue, value);
+         }
+         powerSaverLevel = preferences.getInt("lite_mode_battery_level", batteryDefaultValue);
+         followSystemSaver = preferences.getBoolean("lite_mode_follow_system", false);
+         loaded = true;
++        if (isBlurSupported()) GlassEngine.getCurrentGlassSettings();
+         if (followSystemSaver) {
+             AndroidUtilities.runOnUIThread(LiteMode::updateSystemSaverReceiver);
+         }
+@@ -491,7 +525,7 @@
+         if ((changedFlags & FLAG_CHAT_BACKGROUND) > 0) {
+             Theme.reloadWallpaper(true);
+         }
+-        if (BitwiseUtils.hasFlag(changedFlags, FLAG_CHAT_BLUR) || BitwiseUtils.hasFlag(changedFlags, FLAG_LIQUID_GLASS)) {
++        if (((oldValue ^ newValue) & (FLAG_CHAT_BLUR | FLAG_LIQUID_GLASS)) != 0) {
+             GlassEngine.getCurrentGlassSettings();
+         }
+     }
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/NotificationsService.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/NotificationsService.java
+@@ -14,7 +14,6 @@
+ import android.app.Service;
+ import android.content.Context;
+ import android.content.Intent;
+-import android.content.SharedPreferences;
+ import android.content.pm.ServiceInfo;
+ import android.os.Build;
+ import android.os.IBinder;
+@@ -22,86 +21,56 @@
+ 
+ import androidx.core.app.NotificationCompat;
+ 
+-import xyz.nextalone.nagram.NaConfig;
+ 
+ public class NotificationsService extends Service {
+ 
+-    private static final String CHANNEL_ID = "push_service_channel";
+-    private static final String CHANNEL_ID_QUIET = "push_service_channel_min";
++    private static final String CHANNEL = "axiom_push_silent_v1";
++    static volatile boolean active;
+ 
+-    @Override
+-    public void onCreate() {
++    @Override public void onCreate() {
+         super.onCreate();
+-        ApplicationLoader.postInitApplication();
+-        goForeground();
+-    }
+-
+-    private void goForeground() {
+-        final boolean visible = NaConfig.INSTANCE.getPushServiceTypeInAppDialog().Bool();
+-        final String channelId = visible ? CHANNEL_ID : CHANNEL_ID_QUIET;
+-        NotificationManager notificationManager = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+-        NotificationChannel channel = new NotificationChannel(channelId,
+-                LocaleController.getString(R.string.NagramXPushService),
+-                visible ? NotificationManager.IMPORTANCE_DEFAULT : NotificationManager.IMPORTANCE_MIN);
+-        channel.setShowBadge(false);
+-        notificationManager.createNotificationChannel(channel);
+-        Notification notification = new NotificationCompat.Builder(this, channelId)
+-                .setShowWhen(false)
+-                .setOngoing(true)
+-                .setPriority(visible ? NotificationCompat.PRIORITY_DEFAULT : NotificationCompat.PRIORITY_MIN)
+-                .setSmallIcon(R.drawable.exteraless_notification)
+-                .setContentText(LocaleController.getString(R.string.NagramXPushService))
+-                .build();
+         try {
+-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
++            boolean resident = getSharedPreferences("nkmrcfg", MODE_PRIVATE)
++                    .getBoolean("PushServiceTypeInAppDialog", false);
++            String channelId = resident ? CHANNEL : CHANNEL + "_min";
++            if (Build.VERSION.SDK_INT >= 26) {
++                NotificationChannel channel = new NotificationChannel(channelId, "Push Service",
++                        resident ? NotificationManager.IMPORTANCE_LOW : NotificationManager.IMPORTANCE_MIN);
++                channel.setShowBadge(false);
++                channel.setSound(null, null);
++                channel.enableLights(false);
++                channel.enableVibration(false);
++                getSystemService(NotificationManager.class).createNotificationChannel(channel);
++            }
++            Notification notification = new NotificationCompat.Builder(this, channelId)
++                    .setSmallIcon(R.drawable.exteraless_notification)
++                    .setContentText("Listening for messages")
++                    .setOngoing(true).setShowWhen(false).setOnlyAlertOnce(true)
++                    .setSilent(true).setPriority(resident ? NotificationCompat.PRIORITY_LOW : NotificationCompat.PRIORITY_MIN)
++                    .setCategory(NotificationCompat.CATEGORY_SERVICE).build();
++            if (Build.VERSION.SDK_INT >= 34) {
+                 startForeground(9999, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING);
+             } else {
+                 startForeground(9999, notification);
+             }
+-        } catch (Throwable e) {
+-            Log.e("TFOSS", "Failed to start push service");
++            active = true;
++        } catch (RuntimeException error) {
++            Log.w("TFOSS", "Unable to enter foreground", error);
++            stopSelf();
++            return;
+         }
++        ApplicationLoader.postInitApplication();
+     }
+ 
+-    @Override
+-    public int onStartCommand(Intent intent, int flags, int startId) {
+-        goForeground();
+-        return START_STICKY;
++    @Override public int onStartCommand(Intent intent, int flags, int startId) {
++        return active ? START_STICKY : START_NOT_STICKY;
+     }
+ 
+-    @Override
+-    public void onTaskRemoved(Intent rootIntent) {
+-        super.onTaskRemoved(rootIntent);
+-        requestRestart();
+-    }
++    @Override public IBinder onBind(Intent intent) { return null; }
+ 
+-    @Override
+-    public IBinder onBind(Intent intent) {
+-        return null;
+-    }
+-
+-    public void onDestroy() {
++    @Override public void onDestroy() {
++        active = false;
++        stopForeground(true);
+         super.onDestroy();
+-        try {
+-            stopForeground(true);
+-        } catch (Throwable ignore) {
+-        }
+-        requestRestart();
+-    }
+-
+-    private void requestRestart() {
+-        SharedPreferences preferences = MessagesController.getNotificationsSettings(UserConfig.selectedAccount);
+-        if (!preferences.contains("pushService")) {
+-            preferences = MessagesController.getGlobalNotificationsSettings();
+-        }
+-        if (preferences.getBoolean("pushService", true)) {
+-            Intent intent = new Intent("org.telegram.start");
+-            intent.setPackage(getPackageName());
+-            try {
+-                sendBroadcast(intent);
+-            } catch (Exception ex) {
+-                // 辣鷄miui 就你事最多.jpg
+-            }
+-        }
+     }
+ }
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/UserConfig.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/UserConfig.java
+@@ -477,6 +477,7 @@
+     }
+ 
+     public void clearConfig() {
++        app.exteraless.status.AxiomCover.clear(clientUserId);
+         getPreferences().edit().clear().apply();
+ 
+         sharingMyLocationUntil = 0;
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/blur3/drawable/BlurredBackgroundDrawable.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/blur3/drawable/BlurredBackgroundDrawable.java
+@@ -771,6 +771,11 @@
+         }
+     }
+ 
++    private float lensFactor() {
++        int strength = getGlassSettings().strength;
++        return strength == 1 ? .55f : strength == 3 ? 1.35f : 1f;
++    }
++
+     private boolean isLiquidGlassEffectEnabled() {
+         return liquidGlassEffectAllowed && getGlassSettings().isLiquidGlassEnabled;
+     }
+@@ -785,6 +790,7 @@
+     @Override
+     protected void onGlassSettingsChanged(GlassSettings glassSettings) {
+         implInvalidated = true;
++        invalidateDisplayList();
+         // the tint depends on them too
+         updateColors();
+         invalidateSelf();
+@@ -1333,7 +1339,7 @@
+                     body.left - b.left, body.top - b.top,
+                     boundProps.shaderRadii[0], boundProps.shaderRadii[2], boundProps.shaderRadii[4], boundProps.shaderRadii[6],
+                     thickness,
+-                    boundProps.liquidIntensity,
++                    boundProps.liquidIntensity * lensFactor(),
+                     boundProps.liquidIndex,
+                     backgroundColor,
+                     originX - sL, originY - sT,
+@@ -1423,7 +1429,7 @@
+             }
+             final int save = canvas.save();
+             canvas.clipPath(lensRimPath);
+-            canvas.scale(1.025f, 1.12f, lensCenterX, lensCenterY);
++            canvas.scale(1f + .025f * lensFactor(), 1f + .12f * lensFactor(), lensCenterX, lensCenterY);
+             canvas.drawRenderNode(renderNodeFill);
+             canvas.restoreToCount(save);
+         }
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
+@@ -529,6 +529,7 @@
+     AutoDeletePopupWrapper autoDeletePopupWrapper;
+     protected float headerShadowAlpha = 1.0f;
+     private int actionBarBackgroundColor;
++    private final app.exteraless.status.AxiomCover profileCover = new app.exteraless.status.AxiomCover();
+     private TopView topView;
+     private long userId;
+     private long chatId;
+@@ -1895,6 +1896,9 @@
+                         backgroundPaint.setAlpha((int) (0xFF * progressToGradient));
+                         canvas.drawRect(0, 0, getMeasuredWidth(), y1, backgroundPaint);
+                     }
++                }
++                if (myProfile && userId == getUserConfig().getClientUserId() && y1 > height) {
++                    profileCover.draw(canvas, getMeasuredWidth(), y1, false, contentLightTarget || Theme.isCurrentThemeDark());
+                 }
+                 if (hasEmoji && !capturing) {
+                     final float loadedScale = emojiLoadedT.set(isEmojiLoaded());
+@@ -5931,6 +5935,7 @@
+         }
+ 
+         topView = new TopView(context);
++        if (myProfile && userId == getUserConfig().getClientUserId()) profileCover.bind(topView, currentAccount);
+         topView.setBackgroundColorId(peerColor, false);
+         topView.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundGray));
+         frameLayout.addView(topView);
+@@ -17386,6 +17391,12 @@
+     @Override
+     public void onBecomeFullyVisible() {
+         super.onBecomeFullyVisible();
++        if (getArguments() != null && getArguments().getBoolean("axiom_edit_photo", false)) {
++            getArguments().remove("axiom_edit_photo");
++            if (myProfile && userId == getUserConfig().getClientUserId() && imageUpdater != null) {
++                onWriteButtonClick();
++            }
++        }
+         writeButtonSetBackground();
+         fullyVisible = true;
+         createBirthdayEffect();
+--- a/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
+@@ -201,6 +201,7 @@
+     private TLRPC.FileLocation avatarBig;
+     private ImageLocation uploadingImageLocation;
+ 
++    private final app.exteraless.status.AxiomCover settingsCover = new app.exteraless.status.AxiomCover();
+     private FrameLayout topView;
+     private FrameLayout avatarContainer;
+     private FrameLayout avatarTouchView;
+@@ -434,7 +435,14 @@
+         imageUpdater.parentFragment = this;
+         imageUpdater.setDelegate(this);
+ 
+-        topView = new FrameLayout(context);
++        topView = new FrameLayout(context) {
++            @Override protected void onDraw(Canvas canvas) {
++                super.onDraw(canvas);
++                settingsCover.draw(canvas, getWidth(), getHeight(), true, Theme.isCurrentThemeDark());
++            }
++        };
++        topView.setWillNotDraw(false);
++        settingsCover.bind(topView, currentAccount);
+ 
+         // the avatar is drawn above the list, where it can hide into the camera cutout as in the profile;
+         // this view in the list takes its touches, its place and its press scale
+@@ -625,6 +633,7 @@
+     }
+ 
+     public void setInfo(TLRPC.User user) {
++        settingsCover.bind(topView, currentAccount);
+         if (avatarView == null) return;
+         if (avatarUploadingRequest != -1) return;
+ 
+--- a/TMessagesProj/src/main/java/org/telegram/ui/UserInfoActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/UserInfoActivity.java
+@@ -68,6 +68,19 @@
+ import tw.nekomimi.nekogram.helpers.PasscodeHelper;
+ 
+ public class UserInfoActivity extends UniversalFragment implements NotificationCenter.NotificationCenterDelegate {
++
++    private static final int AXIOM_PHOTO = 128201, AXIOM_COVER = 128202;
++    private long coverOwner;
++
++    @Override
++    public void onActivityResultFragment(int requestCode, int resultCode, android.content.Intent data) {
++        if (requestCode == app.exteraless.status.AxiomCover.PICK) {
++            app.exteraless.status.AxiomCover.picked(this, coverOwner, resultCode, data);
++            coverOwner = 0;
++            return;
++        }
++        super.onActivityResultFragment(requestCode, resultCode, data);
++    }
+ 
+     private EditTextCell firstNameEdit;
+     private EditTextCell lastNameEdit;
+@@ -347,6 +360,11 @@
+         numberRow = -1;
+         updateAccounts();
+ 
++        items.add(SettingsActivity.SettingCell.Factory.of(AXIOM_PHOTO, 0xFF549BFF, 0xFF2063AE,
++                R.drawable.msg_gallery, "Change profile photo"));
++        items.add(SettingsActivity.SettingCell.Factory.of(AXIOM_COVER, 0xFF24BAAE, 0xFF126A83,
++                R.drawable.msg_theme, "Profile background", "Default, custom or none · This device"));
++        items.add(UItem.asShadow(null));
+         items.add(UItem.asHeader(getString(R.string.EditProfileName)));
+         firstNameRow = items.size();
+         items.add(UItem.asCustom(firstNameEdit));
+@@ -474,6 +492,19 @@
+ 
+     @Override
+     protected void onClick(UItem item, View view, int position, float x, float y) {
++        if (item.id == AXIOM_PHOTO) {
++            android.os.Bundle args = new android.os.Bundle();
++            args.putLong("user_id", getUserConfig().getClientUserId());
++            args.putBoolean("my_profile", true);
++            args.putBoolean("axiom_edit_photo", true);
++            presentFragment(new ProfileActivity(args));
++            return;
++        }
++        if (item.id == AXIOM_COVER) {
++            coverOwner = getUserConfig().getClientUserId();
++            app.exteraless.status.AxiomCover.choose(this);
++            return;
++        }
+         if (item.id == BUTTON_ADD_ACCOUNT) {
+             int freeAccounts = 0;
+             Integer availableAccount = null;
+--- a/TMessagesProj/src/main/java/org/telegram/utils/glass/GlassEngine.java
++++ b/TMessagesProj/src/main/java/org/telegram/utils/glass/GlassEngine.java
+@@ -664,14 +664,16 @@
+ 
+     private static void checkGlassSettings() {
+         final boolean isBlurEnabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S;
+-        final boolean isLiquidGlassEnabled = isBlurEnabled;
++        final int strength = isBlurEnabled ? org.telegram.messenger.LiteMode.glassLevel() : 0;
++        final boolean isLiquidGlassEnabled = strength > 0;
+ 
+         final boolean glassSettingsInvalidated = glassSettings == null
++            || glassSettings.strength != strength
+             || glassSettings.isBlurEnabled != isBlurEnabled
+             || glassSettings.isLiquidGlassEnabled != isLiquidGlassEnabled;
+ 
+         if (glassSettingsInvalidated) {
+-            glassSettings = new GlassSettings(isBlurEnabled, isLiquidGlassEnabled);
++            glassSettings = new GlassSettings(isBlurEnabled, isLiquidGlassEnabled, strength);
+             glassSettingsGenerationId++;
+         }
+     }
+--- a/TMessagesProj/src/main/java/org/telegram/utils/glass/GlassSettings.java
++++ b/TMessagesProj/src/main/java/org/telegram/utils/glass/GlassSettings.java
+@@ -7,7 +7,14 @@
+     public final boolean isBlurEnabled;
+     public final boolean isLiquidGlassEnabled;
+ 
++    public final int strength;
++
+     public GlassSettings(boolean isBlurEnabled, boolean isLiquidGlassEnabled) {
++        this(isBlurEnabled, isLiquidGlassEnabled, isLiquidGlassEnabled ? 2 : 0);
++    }
++
++    public GlassSettings(boolean isBlurEnabled, boolean isLiquidGlassEnabled, int strength) {
++        this.strength = strength;
+         this.isBlurEnabled = isBlurEnabled;
+         this.isLiquidGlassEnabled = isLiquidGlassEnabled;
+     }
+@@ -22,12 +29,12 @@
+         }
+ 
+         GlassSettings settings = (GlassSettings) object;
+-        return isBlurEnabled == settings.isBlurEnabled
++        return strength == settings.strength && isBlurEnabled == settings.isBlurEnabled
+                 && isLiquidGlassEnabled == settings.isLiquidGlassEnabled;
+     }
+ 
+     @Override
+     public int hashCode() {
+-        return Objects.hash(isBlurEnabled, isLiquidGlassEnabled);
++        return Objects.hash(isBlurEnabled, isLiquidGlassEnabled, strength);
+     }
+ }
+\ No newline at end of file
+--- a/TMessagesProj/src/main/java/tw/nekomimi/nekogram/NekoConfig.java
++++ b/TMessagesProj/src/main/java/tw/nekomimi/nekogram/NekoConfig.java
+@@ -242,8 +242,11 @@
+                     .putBoolean("sendUploadProgress", false)
+                     .putBoolean("markReadAfterSend", false)
+                     .putBoolean("sendOfflinePacketAfterOnline", true)
+-                    .putBoolean("localPremium", false)
+                     .putBoolean("axiomGhostDefaults1277", true).apply();
++            }
++            if (!getPreferences().getBoolean("axiomLocal1282", false)) {
++                getPreferences().edit().putBoolean("localPremium", true)
++                        .putBoolean("axiomLocal1282", true).apply();
+             }
+             // Reset the old scheduled-send override once, before NaConfig reads nkmrcfg.
+             // Keep later changes from the Ghost Mode screen.
+--- a/TMessagesProj/src/main/java/tw/nekomimi/nekogram/config/ConfigItem.java
++++ b/TMessagesProj/src/main/java/tw/nekomimi/nekogram/config/ConfigItem.java
+@@ -37,8 +37,8 @@
+         // Preferences can override these initial values on load.
+         this.defaultValue = switch (key) {
+             case "sendReadMessagePackets", "sendReadStoriesPackets", "sendOnlinePackets", "sendUploadProgress",
+-                    "markReadAfterSend", "localPremium" -> Boolean.FALSE;
+-            case "sendOfflinePacketAfterOnline", "showGhostInDrawer", "showGhostModeStatus",
++                    "markReadAfterSend" -> Boolean.FALSE;
++            case "localPremium", "sendOfflinePacketAfterOnline", "showGhostInDrawer", "showGhostModeStatus",
+                     "disableChoosingSticker", "ignoreContentRestrictions",
+                     "ForwardProtectedAsCopy", "EnableSaveEditsHistory",
+                     "MessageSavingSaveMedia", "SaveLocalLastSeen", "OEAyuSaveReadDate",
+--- a/Tools/check_axiom_apk.py
++++ b/Tools/check_axiom_apk.py
+@@ -4,7 +4,7 @@
+ apk=pathlib.Path(sys.argv[1]);sdk=pathlib.Path(os.environ.get('ANDROID_HOME',os.environ.get('ANDROID_SDK_ROOT','')))
+ aapt=sdk/'build-tools/36.0.0/aapt2'
+ badging=subprocess.check_output([str(aapt),'dump','badging',str(apk)],text=True)
+-assert "package: name='com.axiomgram.app' versionCode='1281' versionName='13.4.6-Axiomgram.1.1.12'" in badging
++assert "package: name='com.axiomgram.app' versionCode='1282' versionName='13.4.6-Axiomgram.1.1.13'" in badging
+ 
+ def check_trace_metric(archive):
+     """Inspect the actual R8 output. A string in Protobuf metadata alone is insufficient."""

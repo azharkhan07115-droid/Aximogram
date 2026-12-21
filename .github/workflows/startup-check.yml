@@ -5,7 +5,7 @@ on:
       tag:
         description: Release tag
         required: true
-        default: axiomgram-1281-ci-14
+        default: axiomgram-1282-ci-15
   workflow_run:
     workflows: ['Build Axiomgram APK and publish signed release']
     types: [completed]
@@ -18,7 +18,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        abi: [arm64-v8a, armeabi-v7a]
+        include:
+          - {abi: armeabi-v7a, api: 30}
+          - {abi: arm64-v8a, api: 31}
+          - {abi: arm64-v8a, api: 34}
     env:
       TEST_ABI: ${{ matrix.abi }}
     runs-on: ubuntu-latest
@@ -27,7 +30,7 @@ jobs:
       - name: Download the signed release APK
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.tag || 'axiomgram-1281-ci-14' }}
+          TAG: ${{ inputs.tag || 'axiomgram-1282-ci-15' }}
           BUILD: ${{ github.event.workflow_run.run_number }}
         run: |
           set -eu
@@ -68,13 +71,13 @@ jobs:
             adb shell dumpsys window windows | grep -E 'mCurrentFocus|mFocusedApp' || true
             if adb logcat -b crash -d | grep -F "com.axiomgram.app"; then exit 1; fi
             adb shell pidof "$app" || exit 1
-            adb shell dumpsys activity activities | grep -E '(mResumedActivity|topResumedActivity).*com\.axiomgram\.app/' || exit 1
+            adb shell dumpsys activity activities | grep -E '(mResumedActivity|topResumedActivity|ResumedActivity).*com\.axiomgram\.app/' || exit 1
           done
           SH
-      - name: Launch on Android 11 with ARM translation
+      - name: Launch on Android ${{ matrix.api }} with ARM translation
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 30
+          api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
           disable-animations: true
