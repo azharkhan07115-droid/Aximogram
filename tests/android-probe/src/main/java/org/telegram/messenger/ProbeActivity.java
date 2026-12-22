@@ -19,9 +19,7 @@ public class ProbeActivity extends Activity {
         @Override public void showDialog(Dialog dialog) {
             super.showDialog(dialog);
             main.post(() -> {
-                android.widget.ListView list = ((AlertDialog) dialog).getListView();
-                check(list.getCheckedItemPosition() == expected, "wrong stored selection");
-                list.performItemClick(list.getChildAt(choice), choice, choice);
+                pick(dialog,expected,choice,true);
             });
         }
     };
@@ -45,6 +43,27 @@ public class ProbeActivity extends Activity {
             for(int i=1;i<=4;i++)check(app.exteraless.status.AxiomBadges.icon(this,i) instanceof app.exteraless.status.AxiomBadges.Pin,"missing badge");
         }catch(Exception ex){throw new RuntimeException(ex);}
         header.post(() -> {
+            int[] applied={-1};
+            for(boolean apply:new boolean[]{false,true}) {
+                Dialog d=new app.exteraless.status.AppearanceSheet(this,true,2,null,n->applied[0]=n);
+                d.show();
+                pick(d,2,3,apply);
+                check(applied[0]==(apply?3:-1),"glass cancel or confirm");
+            }
+            android.graphics.drawable.Drawable pair=app.exteraless.status.AxiomBadges.group(this,10);
+            check(pair.getIntrinsicWidth()>app.exteraless.status.AxiomBadges.icon(this,2).getIntrinsicWidth(),"badge pair width");
+            check(app.exteraless.status.AxiomBadges.names(10).equals("Dev Friend · Helper"),"badge labels");
+            check(app.exteraless.status.AxiomBadges.group(this,0)==null,"stale icons");
+            Bitmap icons=Bitmap.createBitmap(pair.getIntrinsicWidth(),pair.getIntrinsicHeight(),Bitmap.Config.ARGB_8888);
+            pair.setBounds(0,0,icons.getWidth(),icons.getHeight());
+            pair.draw(new Canvas(icons));
+            for(int i=0;i<2;i++){
+                int pixels=0;
+                for(int x=i*icons.getWidth()/2;x<(i+1)*icons.getWidth()/2;x++)
+                    for(int y=0;y<icons.getHeight();y++)if(Color.alpha(icons.getPixel(x,y))>0)pixels++;
+                check(pixels>0,"missing badge half");
+            }
+            Log.i("AxiomProbe","Badge pair and glass previews OK");
             check(!new GlassSettings(true,true,1).equals(new GlassSettings(true,true,3)), "lens level equality");
             startForegroundService(new Intent(this, NotificationsService.class));
             cover.bind(header,0);
@@ -61,6 +80,21 @@ public class ProbeActivity extends Activity {
         sample.eraseColor(0);
         c.draw(new Canvas(sample),320,160,c == second,true);
         return sample.getPixel(160,80);
+    }
+
+    void pick(Dialog d,int from,int to,boolean apply) {
+        try {
+            java.lang.reflect.Field options=d.getClass().getDeclaredField("options");
+            java.lang.reflect.Field action=d.getClass().getDeclaredField("action");
+            options.setAccessible(true);
+            action.setAccessible(true);
+            android.widget.TextView[] items=(android.widget.TextView[])options.get(d);
+            check(items[from].isSelected(),"wrong stored selection");
+            items[to].performClick();
+            check(items[to].isSelected() && !items[from].isSelected(),"preview selection");
+            if(apply)((View)action.get(d)).performClick();
+            else d.cancel();
+        }catch(Exception error){throw new RuntimeException(error);}
     }
 
     void select(int from, int to) {

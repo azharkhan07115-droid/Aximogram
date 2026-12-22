@@ -3,7 +3,7 @@ from pathlib import Path
 import sys, shutil
 src = Path(sys.argv[1]) / 'TMessagesProj/src/main'
 dest = Path('src/main')
-for path in ['java/app/exteraless/status/AxiomBadges.java','res/drawable-nodpi/axiom_pins.webp','java/app/exteraless/status/AxiomCover.java', 'java/org/telegram/messenger/NotificationsService.java',
+for path in ['java/app/exteraless/status/AppearanceSheet.java','java/app/exteraless/status/AxiomBadges.java','res/drawable-nodpi/axiom_pins.webp','java/app/exteraless/status/AxiomCover.java', 'java/org/telegram/messenger/NotificationsService.java',
              'java/org/telegram/utils/glass/GlassSettings.java', 'res/drawable-nodpi/axiom_seaside.jpg']:
     (dest/path).parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(src/path, dest/path)

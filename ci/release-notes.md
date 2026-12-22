@@ -1,5 +1,6 @@
-Axiomgram 1.1.17 · ARM32 + ARM64
+Axiomgram 1.1.18 · ARM32 + ARM64
 
-- Profile backgrounds follow the viewed account across accounts logged into the same installation. Each keeps its own default, custom photo or no-background setting.
-- Cover and cosmetic emoji sharing now use local storage. Profile sync and device approval controls removed. No automatic migration or deletion of earlier cloud copies.
-- Axiomgram role badges remain a separate online service. Badge lookups use Telegram user IDs.
+- Preview Liquid Glass and profile backgrounds before applying a change.
+- Choose a local status emoji in Edit Info. The drawer shows each account’s badges and emoji.
+- Manage Dev Friend, Support and Helper independently from the owner account. Use this version to remove individual badges. Older versions can remove all roles at once.
+- Badges identify Axiomgram community roles only. Status styling is local to this device and does not grant Telegram Premium.

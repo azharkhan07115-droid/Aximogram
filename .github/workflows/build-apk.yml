@@ -131,7 +131,7 @@ jobs:
           "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$apk" > output/APK-metadata.txt
           if grep -q '^application-debuggable' output/APK-metadata.txt; then exit 1; fi
           if ! "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$apk"; then
-            cp "$apk" output/Axiomgram-1286-arm32-arm64-UNSIGNED.apk
+            cp "$apk" output/Axiomgram-1287-arm32-arm64-UNSIGNED.apk
             echo "::error::Unsigned release only. Configure RELEASE_KEYSTORE, KEYSTORE_PASS, ALIAS_NAME and ALIAS_PASS before publishing."
             exit 1
           fi
@@ -139,15 +139,15 @@ jobs:
         run: |
           apk=$(find "$RUNNER_TEMP/axiomgram/TMessagesProj/build/outputs/apk/release" -type f -name '*.apk' -print -quit)
           test -n "$apk"
-          cp "$apk" output/Axiomgram-1286-arm32-arm64-release.apk
-          python "$RUNNER_TEMP/axiomgram/Tools/check_axiom_apk.py" output/Axiomgram-1286-arm32-arm64-release.apk
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs output/Axiomgram-1286-arm32-arm64-release.apk > output/signature.txt
-          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging output/Axiomgram-1286-arm32-arm64-release.apk > output/APK-metadata.txt
+          cp "$apk" output/Axiomgram-1287-arm32-arm64-release.apk
+          python "$RUNNER_TEMP/axiomgram/Tools/check_axiom_apk.py" output/Axiomgram-1287-arm32-arm64-release.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs output/Axiomgram-1287-arm32-arm64-release.apk > output/signature.txt
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging output/Axiomgram-1287-arm32-arm64-release.apk > output/APK-metadata.txt
           (cd output && sha256sum *.apk *.zip > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
-          name: Axiomgram-1286-${{ github.run_number }}
+          name: Axiomgram-1287-${{ github.run_number }}
           path: output/
           if-no-files-found: ignore
           retention-days: 14
@@ -155,5 +155,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "axiomgram-1286-ci-${{ github.run_number }}" output/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Axiomgram 13.4.6 / 1286 — release build ${{ github.run_number }}" --notes-file ci/release-notes.md
+          gh release create "axiomgram-1287-ci-${{ github.run_number }}" output/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Axiomgram 13.4.6 / 1287 — release build ${{ github.run_number }}" --notes-file ci/release-notes.md
 
