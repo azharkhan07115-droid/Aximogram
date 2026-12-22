@@ -1,0 +1,261 @@
+--- a/TMessagesProj/build.gradle
++++ b/TMessagesProj/build.gradle
+@@ -28,8 +28,8 @@
+ def buildTimestamp = System.getenv('BUILD_TIMESTAMP') ?: '0'
+ def commitId = System.getenv('COMMIT_ID')
+ def shortCommit = commitId?.take(7) ?: ''
+-def verName = "${APP_VERSION_NAME}-Axiomgram.1.1.16"
+-def verCode = 1285
++def verName = "${APP_VERSION_NAME}-Axiomgram.1.1.17"
++def verCode = 1286
+ 
+ def officialVer = APP_VERSION_NAME
+ def officialCode = APP_VERSION_CODE
+--- a/TMessagesProj/src/main/java/app/exteraless/status/AxiomCover.java
++++ b/TMessagesProj/src/main/java/app/exteraless/status/AxiomCover.java
+@@ -37,7 +37,7 @@
+     private final RectF bounds = new RectF();
+     private Bitmap bitmap;
+     private BitmapShader shader;
+-    private long owner;
++    private long owner, viewer;
+     private int slot;
+     private int generation;
+ 
+@@ -78,40 +78,30 @@
+     }
+ 
+     public void bind(View view, int account) {
++        bindProfile(view,account,UserConfig.getInstance(account).getClientUserId());
++    }
++
++    public void bindProfile(View view,int account,long id) {
+         if (view == null) return;
+-        long id = UserConfig.getInstance(account).getClientUserId();
+-        if (owner == id && slot == account && views.get(view) == this) return;
++        long active = UserConfig.getInstance(account).getClientUserId();
++        if (viewer == active && owner == id && slot == account && views.get(view) == this) return;
+         views.put(view, this);
+-        owner = id;
++        owner = id; viewer = active;
+         slot = account;
+         set(view, null);
+         int token = ++generation;
+-        if (id <= 0) return;
++        if (active <= 0 || id <= 0) return;
+         IO.execute(() -> {
+             try {
++                if (active != id && !UserConfig.getLoggedInAccountIds().contains(id)) return;
+                 Bitmap image = read(id);
+                 AndroidUtilities.runOnUIThread(() -> {
+                     if (generation == token && views.get(view) == this &&
+-                            UserConfig.getInstance(account).getClientUserId() == id) set(view, image);
++                            UserConfig.getInstance(account).getClientUserId() == active) set(view, image);
+                 });
+             } catch (RuntimeException | OutOfMemoryError ignored) {
+                 // A failed decode leaves the native profile background visible.
+             }
+-        });
+-    }
+-
+-    public void remote(View view,int account,String pixels) {
+-        if(view==null)return;
+-        slot=account;
+-        long viewer=owner=UserConfig.getInstance(account).getClientUserId();
+-        int token=++generation;
+-        IO.execute(()->{
+-            try{
+-                Bitmap result="default".equals(pixels)?defaultImage():AxiomStyles.unpack(pixels);
+-                AndroidUtilities.runOnUIThread(()->{
+-                    if(token==generation && UserConfig.getInstance(account).getClientUserId()==viewer && AxiomStyles.enabled(viewer))set(view,result);
+-                });
+-            }catch(RuntimeException|OutOfMemoryError ignored){}
+         });
+     }
+ 
+@@ -149,7 +139,7 @@
+ 
+     public void draw(Canvas canvas, int width, int height, boolean card, boolean dark) {
+         if (bitmap == null || shader == null || width <= 0 || height <= 0 ||
+-                UserConfig.getInstance(slot).getClientUserId() != owner) return;
++                UserConfig.getInstance(slot).getClientUserId() != viewer) return;
+         float x = card ? AndroidUtilities.dp(12) : 0;
+         float y = card ? AndroidUtilities.dp(2) : 0;
+         bounds.set(x, y, width - x, height - (card ? AndroidUtilities.dp(10) : 0));
+@@ -248,7 +238,6 @@
+                 AndroidUtilities.runOnUIThread(() -> {
+                     if (UserConfig.getInstance(account).getClientUserId() != uid) return;
+                     publish(uid, ready);
+-                    AxiomStyles.cover(uid,mode,ready);
+                     toast("Profile background saved on this device");
+                 });
+             } catch (IOException | RuntimeException | OutOfMemoryError error) {
+@@ -268,18 +257,6 @@
+         }
+     }
+ 
+-    static void shareExisting(int slot,long uid) {
+-        IO.execute(()->{
+-            try(Cursor c=database().rawQuery("SELECT mode FROM covers WHERE uid=?",new String[]{String.valueOf(uid)})){
+-                if(!AxiomStyles.enabled(uid)||UserConfig.getInstance(slot).getClientUserId()!=uid)return;
+-                int mode=c.moveToFirst()?c.getInt(0):DEFAULT;
+-                Bitmap photo=mode==CUSTOM?read(uid):null;
+-                if(mode==CUSTOM && (photo==null||photo==bundled))throw new IllegalStateException();
+-                AxiomStyles.cover(uid,mode,photo);
+-            }catch(RuntimeException|OutOfMemoryError e){toast("Select your background again to share it.");}
+-        });
+-    }
+-
+     public static void clear(long id) {
+         if (id <= 0) return;
+         AndroidUtilities.runOnUIThread(() -> publish(id, null));
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/UserConfig.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/UserConfig.java
+@@ -285,10 +285,7 @@
+     private void checkPremiumSelf(TLRPC.User oldUser, TLRPC.User newUser) {
+         if (newUser != null && newUser.premium) {
+             android.content.SharedPreferences prefs = ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", 0);
+-            boolean wasOn = prefs.getBoolean("axiomLocalOn."+newUser.id, true);
+             prefs.edit().putBoolean("axiomLocalOn."+newUser.id,false).remove("axiomgramLocalEmoji." + newUser.id).apply();
+-            if (wasOn || oldUser==null || !oldUser.premium || prefs.getBoolean("pendingClear."+newUser.id,false))
+-                app.exteraless.status.AxiomStyles.emoji(newUser.id,0);
+         }
+         if (oldUser != null && newUser != null && oldUser.premium != newUser.premium) {
+             AndroidUtilities.runOnUIThread(() -> {
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
+@@ -32,7 +32,6 @@
+ import android.annotation.SuppressLint;
+ import android.app.Activity;
+ import app.exteraless.status.AxiomBadges;
+-import app.exteraless.status.AxiomStyles;
+ import android.app.ActivityManager;
+ import android.app.Dialog;
+ import android.content.ActivityNotFoundException;
+@@ -422,7 +421,6 @@
+     /** The name: one view in every state, it moves from the header of the chat while the profile opens. */
+     private SimpleTextView nameTextView;
+     private int axiomBadge, badgeSequence;
+-    private long sharedEmoji;
+     private void showAxiomBadge(int value) {
+         axiomBadge = value;
+         updateProfileData(false);
+@@ -3104,10 +3102,6 @@
+                         return;
+                     }
+                     finishFragment();
+-                } else if (id == 786142) {
+-                    AxiomStyles.revoke(ProfileActivity.this,userId);
+-                } else if (id == 786141) {
+-                    AxiomStyles.approve(ProfileActivity.this,userId);
+                 } else if (id == 786139) {
+                     AxiomBadges.choose(ProfileActivity.this, userId, value -> {
+                         ++badgeSequence;
+@@ -5952,7 +5946,7 @@
+         }
+ 
+         topView = new TopView(context);
+-        if (myProfile && userId == getUserConfig().getClientUserId()) profileCover.bind(topView, currentAccount);
++        if (userId>0 && currentEncryptedChat==null) profileCover.bindProfile(topView,currentAccount,userId);
+         topView.setBackgroundColorId(peerColor, false);
+         topView.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundGray));
+         frameLayout.addView(topView);
+@@ -10896,12 +10890,7 @@
+         super.onResume();
+         if (userId > 0 && currentEncryptedChat == null) {
+             int seq = ++badgeSequence;
+-            AxiomStyles.read(currentAccount,userId,(pixels,remoteId)->{
+-                if(seq!=badgeSequence || getParentActivity()==null)return;
+-                sharedEmoji=remoteId;
+-                if(pixels!=null || userId!=getUserConfig().getClientUserId())profileCover.remote(topView,currentAccount,pixels);
+-                updateProfileData(false);
+-            });
++            profileCover.bindProfile(topView,currentAccount,userId);
+             AxiomBadges.read(userId, value -> {
+                 if (seq == badgeSequence && getParentActivity() != null) showAxiomBadge(value);
+             });
+@@ -13125,7 +13114,8 @@
+                     nameTextViewRightDrawable2ContentDescription = null;
+                 }
+                 Long selfEmojiDocId = (user != null && user.self) ? UserObject.getEmojiStatusDocumentId(user) : null;
+-                long cosmetic = user.self && !AxiomStyles.enabled(user.id) ? MessagesController.getGlobalMainSettings().getLong("axiomgramLocalEmoji."+user.id,0) : sharedEmoji;
++                long cosmetic = MessagesController.getGlobalMainSettings().getBoolean("axiomLocalOn."+user.id,true)
++                    ? MessagesController.getGlobalMainSettings().getLong("axiomgramLocalEmoji."+user.id,0) : 0;
+                 if (cosmetic!=0 && !user.premium && !user.bot && !user.scam && !user.fake && currentEncryptedChat==null &&
+                         (!user.self || getUserConfig().localStyleEnabled()) && !getMessagesController().isSuspiciousPeer(user.id)) {
+                     TLRPC.TL_emojiStatus decoration = new TLRPC.TL_emojiStatus();
+@@ -13695,8 +13685,6 @@
+                 return;
+             }
+             if (getUserConfig().getClientUserId() == AxiomBadges.OWNER && userId != AxiomBadges.OWNER && !user.bot && !user.deleted && currentEncryptedChat == null) {
+-                otherItem.addSubItem(786142, R.drawable.msg_block, "Revoke profile sync");
+-                otherItem.addSubItem(786141, R.drawable.msg_link2, "Approve profile sync");
+                 otherItem.addSubItem(786139, R.drawable.msg_premium_liststar, "Add badge");
+             }
+             if (UserObject.isUserSelf(user)) {
+--- a/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
+@@ -20,7 +20,6 @@
+ import android.animation.ObjectAnimator;
+ import android.animation.ValueAnimator;
+ import android.app.Activity;
+-import app.exteraless.status.AxiomStyles;
+ import android.app.ActivityManager;
+ import android.content.Context;
+ import android.content.DialogInterface;
+@@ -259,14 +258,6 @@
+     @Override
+     public void onResume() {
+         super.onResume();
+-        AxiomStyles.read(currentAccount,getUserConfig().getClientUserId(),(pixels,remoteId)->{
+-            if(getParentActivity()==null)return;
+-            if(pixels!=null)settingsCover.remote(topView,currentAccount,pixels);
+-            if(getUserConfig().localStyleEnabled()){
+-                MessagesController.getGlobalMainSettings().edit().putLong(localEmojiKey(),remoteId).apply();
+-                updateLocalStatusEmoji();
+-            }
+-        });
+         Bulletin.Delegate delegate = new Bulletin.Delegate() {
+             @Override
+             public int getTopOffset(int tag) {
+@@ -686,7 +677,6 @@
+     private void setLocalEmoji(long id) {
+         if (!getUserConfig().localStyleEnabled()) return;
+         MessagesController.getGlobalMainSettings().edit().putLong(localEmojiKey(), id).apply();
+-        AxiomStyles.emoji(getUserConfig().getClientUserId(),id);
+         updateLocalStatusEmoji();
+     }
+ 
+--- a/TMessagesProj/src/main/java/org/telegram/ui/UserInfoActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/UserInfoActivity.java
+@@ -364,8 +364,6 @@
+                 R.drawable.msg_gallery, "Change profile photo"));
+         items.add(SettingsActivity.SettingCell.Factory.of(AXIOM_COVER, 0xFF24BAAE, 0xFF126A83,
+                 R.drawable.msg_theme, "Profile background", "Default, custom or none"));
+-        items.add(SettingsActivity.SettingCell.Factory.of(786141, 0xFF335749, 0xFF183329, R.drawable.msg_palette,
+-                "Profile sharing", "Manage approved devices and shared appearance"));
+         items.add(UItem.asShadow(null));
+         items.add(UItem.asHeader(getString(R.string.EditProfileName)));
+         firstNameRow = items.size();
+@@ -500,10 +498,6 @@
+             args.putBoolean("my_profile", true);
+             args.putBoolean("axiom_edit_photo", true);
+             presentFragment(new ProfileActivity(args));
+-            return;
+-        }
+-        if (item.id == 786141) {
+-            app.exteraless.status.AxiomStyles.settings(this);
+             return;
+         }
+         if (item.id == AXIOM_COVER) {
+--- a/Tools/check_axiom_apk.py
++++ b/Tools/check_axiom_apk.py
+@@ -4,7 +4,7 @@
+ apk=pathlib.Path(sys.argv[1]);sdk=pathlib.Path(os.environ.get('ANDROID_HOME',os.environ.get('ANDROID_SDK_ROOT','')))
+ aapt=sdk/'build-tools/36.0.0/aapt2'
+ badging=subprocess.check_output([str(aapt),'dump','badging',str(apk)],text=True)
+-assert "package: name='com.axiomgram.app' versionCode='1285' versionName='13.4.6-Axiomgram.1.1.16'" in badging
++assert "package: name='com.axiomgram.app' versionCode='1286' versionName='13.4.6-Axiomgram.1.1.17'" in badging
+ 
+ def check_trace_metric(archive):
+     """Inspect the actual R8 output. A string in Protobuf metadata alone is insufficient."""

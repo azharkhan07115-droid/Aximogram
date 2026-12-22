@@ -25,7 +25,8 @@ public class ProbeActivity extends Activity {
             });
         }
     };
-    View header, card;
+    View header, card, otherView;
+    AxiomCover fromB=new AxiomCover();
     AxiomCover cover = new AxiomCover(), second = new AxiomCover();
     int choice, expected, state;
     long firstPost;
@@ -41,12 +42,6 @@ public class ProbeActivity extends Activity {
         sample.eraseColor(Color.RED);
         try(java.io.FileOutputStream out=new java.io.FileOutputStream(new java.io.File(getCacheDir(),"test.png"))){
             sample.compress(Bitmap.CompressFormat.PNG,100,out);
-            Class<?> styles=app.exteraless.status.AxiomStyles.class;
-            java.lang.reflect.Method pack=styles.getDeclaredMethod("pack",Bitmap.class),unpack=styles.getDeclaredMethod("unpack",String.class);
-            pack.setAccessible(true);unpack.setAccessible(true);
-            String pixels=(String)pack.invoke(null,sample);
-            check(pixels.length()==393216 && ((Bitmap)unpack.invoke(null,pixels)).getPixel(42,30)==Color.RED,"pixel roundtrip");
-            check(unpack.invoke(null,"bad")==null,"malformed cover");
             for(int i=1;i<=4;i++)check(app.exteraless.status.AxiomBadges.icon(this,i) instanceof app.exteraless.status.AxiomBadges.Pin,"missing badge");
         }catch(Exception ex){throw new RuntimeException(ex);}
         header.post(() -> {
@@ -110,20 +105,25 @@ public class ProbeActivity extends Activity {
                 check(firstPost == notification(), "repeated service posted another notification");
                 Log.i("AxiomProbe","Silent service and custom image OK");
                 cover = new AxiomCover();
+                otherView=new View(this);
+                fromB.bindProfile(otherView,1,9000000000L);
                 cover.bind(header,0);
                 state++; break;
             case 2:
-                if (color(cover) == 0) break;
+                if (color(cover) == 0 || color(fromB)==0) break;
+                check(color(fromB)==color(cover),"B must see A's custom cover");
                 check(Color.red(color(cover)) > Color.blue(color(cover)), "custom image not restored");
                 select(1,2);
                 state++; break;
             case 3:
                 if (color(cover) != 0) break;
+                check(color(fromB)==0,"No background must follow A");
                 check(color(second) != 0, "other user lost cover");
                 select(2,0);
                 state++; break;
             case 4:
                 if (color(cover) != defaultHeader) break;
+                check(color(fromB)==defaultHeader,"A restored from B");
                 check(color(second) == defaultCard, "cross-account reset");
                 check(color(cover) != 0, "default missing");
                 Log.i("AxiomProbe","No background and default reset OK");

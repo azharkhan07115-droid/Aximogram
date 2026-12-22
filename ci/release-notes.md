@@ -1,5 +1,5 @@
-Axiomgram 1.1.16 · ARM32 + ARM64
+Axiomgram 1.1.17 · ARM32 + ARM64
 
-- Tap the crown beside an eligible message or in the profile to see the Axiomgram owner role. This community role does not verify Telegram or third-party support.
-- Settings → Edit Info → Profile sharing now includes Share current background. Enable sharing on each approved device first. Only approved users can retrieve shared covers.
-- Profile lookups send user IDs to Axiomgram. Badge assignments are publicly queryable by ID. Stop sync disables local sharing. Delete shared style removes the server copy.
+- Profile backgrounds follow the viewed account across accounts logged into the same installation. Each keeps its own default, custom photo or no-background setting.
+- Cover and cosmetic emoji sharing now use local storage. Profile sync and device approval controls removed. No automatic migration or deletion of earlier cloud copies.
+- Axiomgram role badges remain a separate online service. Badge lookups use Telegram user IDs.
