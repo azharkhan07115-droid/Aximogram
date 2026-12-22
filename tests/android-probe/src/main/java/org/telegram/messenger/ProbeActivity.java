@@ -47,7 +47,7 @@ public class ProbeActivity extends Activity {
             String pixels=(String)pack.invoke(null,sample);
             check(pixels.length()==393216 && ((Bitmap)unpack.invoke(null,pixels)).getPixel(42,30)==Color.RED,"pixel roundtrip");
             check(unpack.invoke(null,"bad")==null,"malformed cover");
-            for(int i=1;i<=4;i++)check(app.exteraless.status.AxiomBadges.icon(this,i)!=null,"missing badge");
+            for(int i=1;i<=4;i++)check(app.exteraless.status.AxiomBadges.icon(this,i) instanceof app.exteraless.status.AxiomBadges.Pin,"missing badge");
         }catch(Exception ex){throw new RuntimeException(ex);}
         header.post(() -> {
             check(!new GlassSettings(true,true,1).equals(new GlassSettings(true,true,3)), "lens level equality");

@@ -1,0 +1,249 @@
+--- a/TMessagesProj/build.gradle
++++ b/TMessagesProj/build.gradle
+@@ -28,8 +28,8 @@
+ def buildTimestamp = System.getenv('BUILD_TIMESTAMP') ?: '0'
+ def commitId = System.getenv('COMMIT_ID')
+ def shortCommit = commitId?.take(7) ?: ''
+-def verName = "${APP_VERSION_NAME}-Axiomgram.1.1.15"
+-def verCode = 1284
++def verName = "${APP_VERSION_NAME}-Axiomgram.1.1.16"
++def verCode = 1285
+ 
+ def officialVer = APP_VERSION_NAME
+ def officialCode = APP_VERSION_CODE
+--- a/TMessagesProj/src/main/java/app/exteraless/status/AxiomBadges.java
++++ b/TMessagesProj/src/main/java/app/exteraless/status/AxiomBadges.java
+@@ -24,6 +24,18 @@
+     private static Bitmap sheet;
+     public interface Callback { void done(int value); }
+ 
++    public static final class Pin extends BitmapDrawable {
++        final int size,role;
++        Pin(android.content.res.Resources res,Bitmap b,int px,int id){super(res,b);size=px;role=id;}
++        @Override public int getIntrinsicWidth(){return size;}
++        @Override public int getIntrinsicHeight(){return size;}
++        public void explain(android.view.View anchor){
++            if(!anchor.isAttachedToWindow())return;
++            String info=role==1?"This is the Axiomgram owner. This badge is reserved for the app owner.":"This community role was assigned by the Axiomgram owner.";
++            android.widget.Toast.makeText(anchor.getContext(),"Axiomgram · "+LABEL[role]+"\n"+info+" This badge does not verify Telegram or third-party support.",android.widget.Toast.LENGTH_LONG).show();
++        }
++    }
++
+     public static Drawable icon(android.content.Context c, int badge) {
+         if (badge < 1 || badge > 4) return null;
+         if (sheet == null) sheet = BitmapFactory.decodeResource(c.getResources(), R.drawable.axiom_pins);
+@@ -31,10 +43,7 @@
+         int w = sheet.getWidth()/2, h = sheet.getHeight()/2;
+         Bitmap pin = Bitmap.createBitmap(sheet, (badge-1)%2*w, (badge-1)/2*h, w, h);
+         int size = AndroidUtilities.dp(23);
+-        return new BitmapDrawable(c.getResources(),pin) {
+-            public int getIntrinsicWidth() { return size; }
+-            public int getIntrinsicHeight() { return size; }
+-        };
++        return new Pin(c.getResources(),pin,size,badge);
+     }
+ 
+     static String post(String path, JSONObject data, String token) throws Exception {
+--- a/TMessagesProj/src/main/java/app/exteraless/status/AxiomCover.java
++++ b/TMessagesProj/src/main/java/app/exteraless/status/AxiomCover.java
+@@ -268,6 +268,18 @@
+         }
+     }
+ 
++    static void shareExisting(int slot,long uid) {
++        IO.execute(()->{
++            try(Cursor c=database().rawQuery("SELECT mode FROM covers WHERE uid=?",new String[]{String.valueOf(uid)})){
++                if(!AxiomStyles.enabled(uid)||UserConfig.getInstance(slot).getClientUserId()!=uid)return;
++                int mode=c.moveToFirst()?c.getInt(0):DEFAULT;
++                Bitmap photo=mode==CUSTOM?read(uid):null;
++                if(mode==CUSTOM && (photo==null||photo==bundled))throw new IllegalStateException();
++                AxiomStyles.cover(uid,mode,photo);
++            }catch(RuntimeException|OutOfMemoryError e){toast("Select your background again to share it.");}
++        });
++    }
++
+     public static void clear(long id) {
+         if (id <= 0) return;
+         AndroidUtilities.runOnUIThread(() -> publish(id, null));
+--- a/TMessagesProj/src/main/java/app/exteraless/status/AxiomStyles.java
++++ b/TMessagesProj/src/main/java/app/exteraless/status/AxiomStyles.java
+@@ -105,8 +105,12 @@
+         long uid=f.getUserConfig().getClientUserId();
+         if(a==null||uid<=0)return;
+         f.showDialog(new AlertDialog.Builder(a).setTitle("Profile sync · "+(enabled(uid)?"On":"Off"))
+-            .setItems(new String[]{"Copy device fingerprint","Enable sync for approved users","Stop sync on this phone","Delete shared style and stop sync"},(d,i)->{
++            .setItems(new String[]{"Copy device fingerprint","Enable sync for approved users","Stop sync on this phone","Delete shared style and stop sync","Share current background with approved users"},(d,i)->{
+                 if(f.getUserConfig().getClientUserId()!=uid)return;
++                if(i==4){
++                    if(!enabled(uid)){toast("Enable sync on this device first");return;}
++                    AxiomCover.shareExisting(f.getCurrentAccount(),uid);
++                }
+                 if(i==0)IO.execute(()->{
+                     try{
+                         byte[] pub=AxiomBadges.device(uid).getCertificate().getPublicKey().getEncoded();
+@@ -117,7 +121,7 @@
+                     }catch(Exception e){toast("Key unavailable");}
+                 });
+                 if(i==1)new AlertDialog.Builder(a).setTitle("Share future changes?")
+-                    .setMessage("Approved users can see new profile backgrounds and cosmetic emoji. Profile lookups send user IDs to Axiomgram. Existing photos stay local until you select them again.")
++                    .setMessage("Approved users can see new profile backgrounds and cosmetic emoji. Profile lookups send user IDs to Axiomgram. To publish an existing photo, use Share current background after enabling sync.")
+                     .setPositiveButton("Enable",(v,w)->IO.execute(()->{
+                         try{
+                             call(uid,uid,"read","");
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/SimpleTextView.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/SimpleTextView.java
+@@ -64,6 +64,7 @@
+     private CharSequence text;
+     private SpannableStringBuilder spannableStringBuilder;
+     private Drawable leftDrawable;
++    private app.exteraless.status.AxiomBadges.Pin pressedPin;
+     private Drawable rightDrawable;
+     private Drawable rightDrawable2;
+     private Drawable replacedDrawable;
+@@ -1354,6 +1355,20 @@
+ 
+     @Override
+     public boolean onTouchEvent(MotionEvent event) {
++        int pinAction=event.getActionMasked();
++        if(pinAction==MotionEvent.ACTION_DOWN){
++            pressedPin=null;
++            if(leftDrawable instanceof app.exteraless.status.AxiomBadges.Pin &&
++                    leftDrawable.getBounds().contains((int)event.getX(),(int)event.getY())){
++                pressedPin=(app.exteraless.status.AxiomBadges.Pin)leftDrawable;
++                return true;
++            }
++        }else if(pressedPin!=null){
++            if(pinAction==MotionEvent.ACTION_UP && pressedPin==leftDrawable &&
++                leftDrawable.getBounds().contains((int)event.getX(),(int)event.getY()))pressedPin.explain(this);
++            if(pinAction==MotionEvent.ACTION_UP||pinAction==MotionEvent.ACTION_CANCEL)pressedPin=null;
++            return true;
++        }
+         if (rightDrawableOnClickListener != null && rightDrawable != null) {
+             AndroidUtilities.rectTmp.set(rightDrawableX - dp(16), rightDrawableY - dp(16), rightDrawableX + dp(16), rightDrawableY + dp(16));
+             if (event.getAction() == MotionEvent.ACTION_DOWN && AndroidUtilities.rectTmp.contains((int) event.getX(), (int) event.getY())) {
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
+@@ -1719,6 +1719,26 @@
+     private BoostCounterSpan boostCounterSpan;
+     int nameWidth;
+     private float nameOffsetX;
++    private app.exteraless.status.AxiomBadges.Pin ownerPin;
++    private MessageObject pinnedMessage, pressedOwner;
++    private boolean fromAxiomOwner(){
++        return currentMessageObject!=null && currentMessageObject.isFromUser()
++            && currentMessageObject.messageOwner.from_id!=null
++            && currentMessageObject.messageOwner.from_id.user_id==app.exteraless.status.AxiomBadges.OWNER;
++    }
++    private void drawOwnerPin(Canvas c){
++        pinnedMessage=null;
++        if(!fromAxiomOwner() || currentPosition!=null || animationRunning)return;
++        int size=dp(21);
++        int x=currentMessageObject.isOutOwner()?getBackgroundDrawableLeft()-size-dp(3):getBackgroundDrawableRight()+dp(3);
++        int y=Math.max(0,getBackgroundDrawableTop()+dp(2));
++        if(x<0||x+size>getWidth()||y+size>getHeight())return;
++        if(ownerPin==null)ownerPin=(app.exteraless.status.AxiomBadges.Pin)app.exteraless.status.AxiomBadges.icon(getContext(),1);
++        if(ownerPin==null)return;
++        ownerPin.setBounds(x,y,x+size,y+size);
++        ownerPin.draw(c);
++        pinnedMessage=currentMessageObject;
++    }
+     float nameX;
+     float nameY;
+     boolean drawName;
+@@ -4540,7 +4560,21 @@
+ 
+     @Override
+     public boolean onTouchEvent(MotionEvent event) {
+-        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) lastTouchDownTime = event.getDownTime();
++        if(event.getActionMasked()==MotionEvent.ACTION_DOWN){
++            lastTouchDownTime=event.getDownTime();
++            pressedOwner=null;
++            if(ownerPin!=null && pinnedMessage==currentMessageObject && fromAxiomOwner() &&
++                ownerPin.getBounds().contains((int)event.getX(),(int)event.getY())){
++                pressedOwner=currentMessageObject;
++                return true;
++            }
++        }else if(pressedOwner!=null){
++            if(event.getActionMasked()==MotionEvent.ACTION_UP && pressedOwner==currentMessageObject &&
++                pinnedMessage==currentMessageObject && fromAxiomOwner() &&
++                ownerPin.getBounds().contains((int)event.getX(),(int)event.getY()))ownerPin.explain(this);
++            if(event.getActionMasked()==MotionEvent.ACTION_UP||event.getActionMasked()==MotionEvent.ACTION_CANCEL)pressedOwner=null;
++            return true;
++        }
+         if (currentMessageObject == null || delegate != null && !delegate.canPerformActions() || animationRunning) {
+             if (currentMessageObject != null && currentMessageObject.richLayout != null
+                     && (event.getActionMasked() == MotionEvent.ACTION_UP || event.getActionMasked() == MotionEvent.ACTION_CANCEL)) {
+@@ -18464,6 +18498,7 @@
+         }
+ 
+         canvas.restoreToCount(restore);
++        drawOwnerPin(canvas);
+ 
+         if (shouldTranslucentDeleted() && ayuDeleted) {
+             canvas.restore();
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAvatarContainer.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAvatarContainer.java
+@@ -1159,6 +1159,8 @@
+     private String rightDrawable2ContentDescription = null;
+ 
+     public void setTitleIcons(Drawable leftIcon, Drawable mutedIcon) {
++        if(leftIcon==null && parentFragment!=null && parentFragment.getDialogId()==app.exteraless.status.AxiomBadges.OWNER)
++            leftIcon=app.exteraless.status.AxiomBadges.icon(getContext(),1);
+         titleTextView.setLeftDrawable(leftIcon);
+         if (!rightDrawableIsScamOrVerified && !rightDrawableIsScam) {
+             if (mutedIcon != null) {
+--- a/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
+@@ -1145,7 +1145,6 @@
+ 
+         items.add(SettingCell.Factory.of(-1, 0xFF214F86, 0xFF142C54, R.drawable.axiomgram_launcher_foreground, LocaleController.getAppName()));
+         items.add(SettingCell.Factory.of(786139, 0xFF806338, 0xFF49321C, R.drawable.msg_link2, "Who is developer?"));
+-        items.add(SettingCell.Factory.of(786141, 0xFF335749, 0xFF183329, R.drawable.msg_palette, "Profile sync"));
+         items.add(SettingCell.Factory.of(786140, 0xFF806338, 0xFF49321C, R.drawable.msg_premium_liststar, "Local Premium"));
+         items.add(SettingCell.Factory.of(31, IconBackgroundColors.RED.top, IconBackgroundColors.RED.bottom, R.drawable.msg_delete, getString(R.string.AxiomGramOwnTrash)));
+         items.add(SettingCell.Factory.of(30, IconBackgroundColors.RED.top, IconBackgroundColors.RED.bottom, R.drawable.settings_sounds, getString(R.string.AxiomGramDeviceNotifications)));
+@@ -1370,9 +1369,6 @@
+             }
+             case 786139:
+                 getMessagesController().openByUserName("none_did", this, 1);
+-                break;
+-            case 786141:
+-                AxiomStyles.settings(this);
+                 break;
+             case 786140:
+                 if (getUserConfig().getCurrentUser()==null || getUserConfig().getCurrentUser().min) {
+--- a/TMessagesProj/src/main/java/org/telegram/ui/UserInfoActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/UserInfoActivity.java
+@@ -363,7 +363,9 @@
+         items.add(SettingsActivity.SettingCell.Factory.of(AXIOM_PHOTO, 0xFF549BFF, 0xFF2063AE,
+                 R.drawable.msg_gallery, "Change profile photo"));
+         items.add(SettingsActivity.SettingCell.Factory.of(AXIOM_COVER, 0xFF24BAAE, 0xFF126A83,
+-                R.drawable.msg_theme, "Profile background", "Default, custom or none · This device"));
++                R.drawable.msg_theme, "Profile background", "Default, custom or none"));
++        items.add(SettingsActivity.SettingCell.Factory.of(786141, 0xFF335749, 0xFF183329, R.drawable.msg_palette,
++                "Profile sharing", "Manage approved devices and shared appearance"));
+         items.add(UItem.asShadow(null));
+         items.add(UItem.asHeader(getString(R.string.EditProfileName)));
+         firstNameRow = items.size();
+@@ -498,6 +500,10 @@
+             args.putBoolean("my_profile", true);
+             args.putBoolean("axiom_edit_photo", true);
+             presentFragment(new ProfileActivity(args));
++            return;
++        }
++        if (item.id == 786141) {
++            app.exteraless.status.AxiomStyles.settings(this);
+             return;
+         }
+         if (item.id == AXIOM_COVER) {
+--- a/Tools/check_axiom_apk.py
++++ b/Tools/check_axiom_apk.py
+@@ -4,7 +4,7 @@
+ apk=pathlib.Path(sys.argv[1]);sdk=pathlib.Path(os.environ.get('ANDROID_HOME',os.environ.get('ANDROID_SDK_ROOT','')))
+ aapt=sdk/'build-tools/36.0.0/aapt2'
+ badging=subprocess.check_output([str(aapt),'dump','badging',str(apk)],text=True)
+-assert "package: name='com.axiomgram.app' versionCode='1284' versionName='13.4.6-Axiomgram.1.1.15'" in badging
++assert "package: name='com.axiomgram.app' versionCode='1285' versionName='13.4.6-Axiomgram.1.1.16'" in badging
+ 
+ def check_trace_metric(archive):
+     """Inspect the actual R8 output. A string in Protobuf metadata alone is insufficient."""
