@@ -1,0 +1,117 @@
+[
+  {
+    "path": "TMessagesProj/chaquopy",
+    "commit": "eab341a401913ac50254ff20e9efeebeaae872ef",
+    "url": "https://github.com/exteraless/chaquopy.git"
+  },
+  {
+    "path": "TMessagesProj/jni/tgcalls",
+    "commit": "acbf59f0b6108af3afff0d64c7125ac25a27884a",
+    "url": "https://github.com/TelegramMessenger/tgcalls.git"
+  },
+  {
+    "path": "TMessagesProj/jni/third_party/absl",
+    "commit": "d9b93ccc244c39cb02fc9a3413dbeeed0ac95e70",
+    "url": "https://github.com/abseil/abseil-cpp.git"
+  },
+  {
+    "path": "TMessagesProj/jni/third_party/boost-regex",
+    "commit": "4cbcd3078e6ae10d05124379623a1bf03fcb9350",
+    "url": "https://github.com/boostorg/regex.git"
+  },
+  {
+    "path": "TMessagesProj/jni/third_party/dav1d",
+    "commit": "54706fc6bc0cdecab7e9593974a4039cc038fca7",
+    "url": "https://github.com/videolan/dav1d.git"
+  },
+  {
+    "path": "TMessagesProj/jni/third_party/ffmpeg",
+    "commit": "45f1910444f34b02621f9f0426ea1a538a613c41",
+    "url": "https://github.com/FFmpeg/FFmpeg.git"
+  },
+  {
+    "path": "TMessagesProj/jni/third_party/libprisma",
+    "commit": "94640c63c20eacdf70e37e23198d9ab53c802ebd",
+    "url": "https://github.com/TelegramMessenger/libprisma.git"
+  },
+  {
+    "path": "TMessagesProj/jni/third_party/libsrtp",
+    "commit": "cd5d177bf1fde755ddb4c7f0d9ff7693f8b49e5e",
+    "url": "https://chromium.googlesource.com/chromium/deps/libsrtp"
+  },
+  {
+    "path": "TMessagesProj/jni/third_party/libvpx",
+    "commit": "1024874c5919305883187e2953de8fcb4c3d7fa6",
+    "url": "https://github.com/webmproject/libvpx.git"
+  },
+  {
+    "path": "TMessagesProj/jni/third_party/openh264",
+    "commit": "1bca62311e447fd9c39fc93de2c4b96cd5ce971c",
+    "url": "https://github.com/cisco/openh264.git"
+  },
+  {
+    "path": "TMessagesProj/jni/third_party/sframe",
+    "commit": "6a37f061f4eda0c6594c91ecf99b5ff498c8c124",
+    "url": "https://github.com/cisco/sframe"
+  },
+  {
+    "path": "TMessagesProj/jni/third_party/xiph/ogg",
+    "commit": "be05b13e98b048f0b5a0f5fa8ce514d56db5f822",
+    "url": "https://github.com/xiph/ogg.git"
+  },
+  {
+    "path": "TMessagesProj/jni/third_party/xiph/opus",
+    "commit": "22244de5a79bd1d6d623c32e72bf1954b56235be",
+    "url": "https://github.com/xiph/opus.git"
+  },
+  {
+    "path": "TMessagesProj/jni/third_party/xiph/opusfile",
+    "commit": "a55c164e9891a9326188b7d4d216ec9a88373739",
+    "url": "https://github.com/xiph/opusfile.git"
+  },
+  {
+    "path": "TMessagesProj/jni/tinyasr",
+    "commit": "5144cc9dc6251fc6f451d59f3431e1664ab07fc3",
+    "url": "https://github.com/dkaraush/tinyasr.git"
+  },
+  {
+    "path": "TMessagesProj/jni/tinylid",
+    "commit": "5fea3f090665ecec763589a5b1c5af43595e3e6d",
+    "url": "https://github.com/dkaraush/tinylid.git"
+  },
+  {
+    "path": "TMessagesProj/jni/tlottie",
+    "commit": "31f1b542f88e7b4be9a01e749920d857535fc715",
+    "url": "https://github.com/dkaraush/tlottie.git"
+  },
+  {
+    "path": "TMessagesProj/jni/twidget/twidget",
+    "commit": "21f54c13d1764ffacfdb7c528603c73d16cf43af",
+    "url": "https://github.com/TelegramMessenger/twidget.git"
+  },
+  {
+    "path": "TMessagesProj/jni/twidget/widget-sandbox",
+    "commit": "8cc07581e844581059269dac79a04144f729117c",
+    "url": "https://github.com/TelegramMessenger/widget-sandbox.git"
+  },
+  {
+    "path": "TMessagesProj/jni/voip/webrtc",
+    "commit": "f52456fd658c01de0551d23a44ebfffe0f35c128",
+    "url": "https://github.com/ali-fareed/webrtc.git"
+  },
+  {
+    "path": "TMessagesProj/jni/wallet-engine",
+    "commit": "5c65e47cb8d68727c20d89382d0bc51292486b9a",
+    "url": "https://github.com/dkaraush/wallet-engine.git"
+  },
+  {
+    "path": "TMessagesProj_Modules/jlatexmath",
+    "commit": "7f5bf74af829081093b01155dbdd85acd2ee7c90",
+    "url": "https://github.com/dkaraush/jlatexmath-android.git"
+  },
+  {
+    "path": "TMessagesProj_Modules/media",
+    "commit": "393837e1b6f2591d0fa943c176fefeb5952955ad",
+    "url": "https://github.com/Arseny271/media.git"
+  }
+]

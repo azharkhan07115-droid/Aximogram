@@ -1,0 +1,92 @@
+[
+  {
+    "path": "TMessagesProj/src/main/assets/fonts/rmedium.ttf",
+    "sha256": "e3ef968ab3f84adb1198621a9716511f389b9e0eccfd5ec2463758327c47216c",
+    "matches_original": true
+  },
+  {
+    "path": "TMessagesProj/src/main/assets/fonts/Inter-OFL.txt",
+    "sha256": "5dd548d31a85f756e01d63e00d7faf1e324103ed3e9102fcbbabf2cc2db6dd39",
+    "matches_original": true
+  },
+  {
+    "path": "TMessagesProj/src/main/assets/fonts/rextrabold.ttf",
+    "sha256": "4a32f4b89b303d976147491a18fc1b2a855bd353b5c2c7103c788c65d77c7c87",
+    "matches_original": true
+  },
+  {
+    "path": "TMessagesProj/src/main/assets/fonts/mw_bold.ttf",
+    "sha256": "6b4918689d3f5d2b82b5727e86a56f79909359cfc948ec0bfa5628fd5c30bd05",
+    "matches_original": true
+  },
+  {
+    "path": "TMessagesProj/src/main/assets/fonts/rmono.ttf",
+    "sha256": "ab153dea6beb96c27886dcb0414cb7bd48718564358c78fd96cdeb49bc6511a8",
+    "matches_original": true
+  },
+  {
+    "path": "TMessagesProj/src/main/assets/fonts/ritalic.ttf",
+    "sha256": "fb945246a809ba5458d38f7cb77d1f845f08b50f3c9fe1b780d1fd3c252d988f",
+    "matches_original": true
+  },
+  {
+    "path": "TMessagesProj/src/main/assets/fonts/rmediumitalic.ttf",
+    "sha256": "3b1982bc6108f1cc9d3e21458422e90a7f719f8dea60a97fdb705c9b127271b5",
+    "matches_original": true
+  },
+  {
+    "path": "TMessagesProj/src/main/assets/fonts/gram.ttf",
+    "sha256": "d7f4772e698115b15dbb157741892e30bf7f5ab14777324baeeca7a9071cdf60",
+    "matches_original": true
+  },
+  {
+    "path": "TMessagesProj/src/main/assets/fonts/rregular.ttf",
+    "sha256": "f9d01668fa127232033542eb282f0344960b58b909a340efbbd70177df9dee77",
+    "matches_original": true
+  },
+  {
+    "path": "TMessagesProj/src/main/assets/fonts/oswald_OFL.txt",
+    "sha256": "0fd731a904b729a4e02eaf5e8ebd06783edd9abe400e8882760160230675b652",
+    "matches_original": true
+  },
+  {
+    "path": "TMessagesProj/src/main/assets/fonts/mw_bolditalic.ttf",
+    "sha256": "b4271e53ee50f4182f22f4759117ca24eb24aa1b547eec277f9246b49d615ee4",
+    "matches_original": true
+  },
+  {
+    "path": "TMessagesProj/src/main/assets/fonts/nunito_extrabold.ttf",
+    "sha256": "cf23a8a4ae5fab4b26c3dd9cf359e6889c8bf0f1cdfe2aaada324b960f043ada",
+    "matches_original": true
+  },
+  {
+    "path": "TMessagesProj/src/main/assets/fonts/rmono_var.ttf",
+    "sha256": "ffe6db2a820fad13df78365b4d471a5adb5d7530f409d462aa105a109586eb94",
+    "matches_original": true
+  },
+  {
+    "path": "TMessagesProj/src/main/assets/fonts/num.otf",
+    "sha256": "afa8e4eb576575c47b90ffd5065ffd91d583ee5c7ae81d4f3033fceb140378bf",
+    "matches_original": true
+  },
+  {
+    "path": "TMessagesProj/src/main/assets/fonts/currency_symbols.txt",
+    "sha256": "0051171d5f80c4bc72a2501c0b2f3c1683090c179e58843537c1f7e456c43068",
+    "matches_original": true
+  },
+  {
+    "path": "TMessagesProj/src/main/assets/fonts/rcondensedbold.ttf",
+    "sha256": "95fba758c813b14b70649a846ec51462b817567f7761fb2f3d4208fca025d573",
+    "matches_original": true
+  },
+  {
+    "path": "TMessagesProj/src/main/assets/fonts/oswald_bold.ttf",
+    "sha256": "ee251875b26ce80a812dc3b46d39c40b7cddf51c5e00eeb0209150ee4f4d53e4",
+    "matches_original": true
+  },
+  {
+    "path": "TMessagesProj/src/main/assets/axiomgram.attheme",
+    "sha256": "c05d6fbe2579bee20e5422ab299217f3c001cefba8ac4d06cce2b661714be77b",
+    "matches_original": true
+  }
+]

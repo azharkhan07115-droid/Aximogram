@@ -1,0 +1,25 @@
+# Optional Firebase diagnostics
+
+The existing Other settings reporting row now opens explicit consent and management controls for Crashlytics, Analytics and Performance Monitoring. Collection is OFF by default. Existing crash-only consent is not silently treated as consent to Analytics. Opted-in debug/test APKs are supported. Turn off cancels active traces, disables SDK collection and requests deletion of unsent crash reports. Resetting app settings also revokes consent. Advertising consent remains denied; automatic Analytics screen reporting and advertising ID collection are disabled.
+
+Choose Send test report after enabling diagnostics to queue an identifiable synthetic non-fatal error and an Analytics test event. No real crash is forced. Reopen the app later and check the correct Firebase Android app dashboard. No dashboard event has been verified by this code change; tests use SDK stubs, not the live Firebase service. Analytics project linking and console alert preferences remain owner-controlled console actions.
+
+The existing Firebase BoM 34.19.0 is retained for the source's Android 6/minSdk 23 support. Gemini's suggested wholesale replacement with BoM 35.x and old Google services plugin versions is not applied. The current Google services and Crashlytics plugins are reused.
+
+Crashlytics NDK is included and native symbol upload is enabled for CMake outputs. CI explicitly runs uploadCrashlyticsSymbolFileDebug after building this debug APK. It uses the matching native build outputs, not src/main/jniLibs or old donor libraries. Prebuilt archives may not contain full debug information. Successful symbol upload does not prove delivery of a crash event. Supported Android ANR reporting is provided by Crashlytics; an asynchronous chat queue stall need not be an ANR.
+
+Performance SDK provides automatic supported app lifecycle/screen metrics after consent. Programmatic traces measure initial ordinary chat loading and entry/exit of the sending queue. The sending metric excludes media upload before queue entry, scheduled messages, edits, ephemeral and secret-chat messages. Queue exit is labelled left_queue, not successful delivery. Initial chat loading starts after fragment initialization and ends when loading clears or the fragment closes. It is not a first-frame/render correctness measurement.
+
+The timeout is 30 seconds per measured operation. The original symptom starts after at least an hour of app use; it does not mean a chat must load for an hour. Only a coarse under_hour/over_hour process-age bucket is logged, not an account session ID. Slow-operation non-fatal reports are foreground-only, limited to five per process and at least 60 seconds apart. At most 64 operations can remain active. Traces are cancelled on consent revocation, fragment destruction or sending-account cleanup, and all expire after 30 seconds.
+
+Custom event fields are operation name, outcome, elapsed duration and process-age bucket; trace attributes are outcome and app state. Account/message IDs are only temporary in-memory correlation keys and never sent as attributes. No custom chat text, phone numbers, authentication tokens, chat IDs or raw server exception messages are submitted. Firebase itself processes app/device metadata and installation identifiers according to its SDK behavior; general uncaught exception content still warrants normal release review.
+
+The Performance bytecode plugin and automatic HTTP URL instrumentation are deliberately not enabled. Telegram's MTProto traffic is not HTTP request timing; explicit operation traces measure the reported symptom without capturing unrelated endpoint URLs. FCM is independent of diagnostics consent and is not modified. A service-account private key is not needed for the client diagnostics integration and must not be placed in this Android app or public repository.
+
+Host tests validate consent, lifecycle, bounded capacity, duplicate completion, SDK failure isolation, cancellation and throttling. Full Android compile/native-symbol-upload and prolonged phone tests remain CI/device checks, not claims established by the host harness.
+
+## Protobuf packaging compatibility
+
+The first reporting build reached checkDebugDuplicateClasses but failed because firebase-perf added protobuf-javalite 3.25.5 and protolite-well-known-types 18.0.1 alongside protobuf-java 4.33.6. These artifacts contain overlapping com.google.protobuf classes. The Performance dependency now excludes those two transitive Lite/WKT artifacts and explicitly keeps the full 4.33.6 runtime.
+
+A host smoke test using the actual published Performance 22.0.6 AAR and full runtime passed round-trip serialization for 12 Firebase Performance message types and a nested trace with map counters. This is stronger than merely excluding JARs, but is not a full Android device test. CI checks the resolved dependency graph for extra providers, runs the same compatibility test against its actual resolved artifacts and runs checkDebugDuplicateClasses before native assembly. If another dependency reintroduces a Lite/WKT provider, the build fails explicitly rather than hiding duplicate classes.

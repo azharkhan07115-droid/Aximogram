@@ -1,0 +1,654 @@
+[
+  {
+    "path": "gradle.properties",
+    "status": "conflict"
+  },
+  {
+    "path": "README.md",
+    "status": "conflict"
+  },
+  {
+    "path": "buildspec.yml",
+    "status": "copied"
+  },
+  {
+    "path": "TMessagesProj/proguard-rules.pro",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/jni/tgnet/Defines.h",
+    "status": "latest backend retained"
+  },
+  {
+    "path": "TMessagesProj/jni/tgnet/ConnectionsManager.cpp",
+    "status": "latest backend retained"
+  },
+  {
+    "path": "TMessagesProj/jni/audio.c",
+    "status": "conflict"
+  },
+  {
+    "path": "TMessagesProj/src/main/kotlin/xyz/nextalone/nagram/helper/AudioEnhance.kt",
+    "status": "conflict"
+  },
+  {
+    "path": "TMessagesProj/src/main/kotlin/xyz/nextalone/nagram/NaConfig.kt",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/kotlin/app/exteraless/appearance/AppearanceConfig.kt",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/assets/fonts/rmedium.ttf",
+    "status": "copied"
+  },
+  {
+    "path": "TMessagesProj/src/main/assets/fonts/Inter-OFL.txt",
+    "status": "copied"
+  },
+  {
+    "path": "TMessagesProj/src/main/assets/fonts/rextrabold.ttf",
+    "status": "copied"
+  },
+  {
+    "path": "TMessagesProj/src/main/assets/fonts/ritalic.ttf",
+    "status": "copied"
+  },
+  {
+    "path": "TMessagesProj/src/main/assets/fonts/rmediumitalic.ttf",
+    "status": "copied"
+  },
+  {
+    "path": "TMessagesProj/src/main/assets/fonts/rregular.ttf",
+    "status": "copied"
+  },
+  {
+    "path": "TMessagesProj/src/main/assets/axiomgram.attheme",
+    "status": "copied"
+  },
+  {
+    "path": "TMessagesProj/src/main/AndroidManifest.xml",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/tw/nekomimi/nekogram/ui/icons/IconsResources.java",
+    "status": "conflict"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/tw/nekomimi/nekogram/config/ConfigItem.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/tw/nekomimi/nekogram/NekoXConfig.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/tw/nekomimi/nekogram/settings/NekoAboutActivity.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/tw/nekomimi/nekogram/NekoConfig.java",
+    "status": "conflict"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/tw/nekomimi/nekogram/helpers/TimeStringHelper.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/tw/nekomimi/nekogram/helpers/TypefaceHelper.java",
+    "status": "conflict"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java",
+    "status": "conflict"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java",
+    "status": "conflict"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/IntroActivity.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/ActionBar/Theme.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java",
+    "status": "conflict"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/SecretMediaViewer.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/ThemeActivity.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/SessionBottomSheet.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/Components/RecordedAudioPlayerView.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/Components/Switch.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java",
+    "status": "conflict"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/Components/FragmentContextView.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/Components/blur3/drawable/color/impl/BlurredBackgroundProviderImpl.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/Components/blur3/drawable/BlurredBackgroundDrawable.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/Components/blur3/BlurredBackgroundDrawableViewFactory.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/Components/glass/GlassTabView.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java",
+    "status": "conflict"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/SessionsActivity.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/LoginActivity.java",
+    "status": "conflict"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/DataSettingsActivity.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java",
+    "status": "conflict"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/Cells/TextCheckCell.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatActionCell.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/Cells/SessionCell.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/OwnMessageTrashActivity.java",
+    "status": "copied"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/AudioRecorderSettingsActivity.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/Stories/PeerStoriesView.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/Stories/StoryViewer.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/messenger/OwnMessageTrash.java",
+    "status": "copied"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/messenger/UserObject.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/messenger/LocaleController.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/messenger/PasskeysController.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/messenger/GooglePushListenerServiceProvider.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/messenger/LocationController.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/messenger/DownloadController.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/messenger/LocationSharingService.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/messenger/MessagesStorage.java",
+    "status": "latest backend retained"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java",
+    "status": "conflict"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/messenger/UserConfig.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/messenger/FileLoadOperation.java",
+    "status": "conflict"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/messenger/ImageLoader.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/messenger/StopLiveLocationReceiver.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/utils/recorder/audio/AudioCapture.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/utils/glass/GlassEngine.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/ai/network/Client.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/settings/AboutHeaderCell.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraSettingsActivity.java",
+    "status": "conflict"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraAyuMomentsActivity.java",
+    "status": "conflict"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraGeneralActivity.java",
+    "status": "conflict"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraOtherActivity.java",
+    "status": "conflict"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/drawer/DrawerAccountPickerView.java",
+    "status": "conflict"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/drawer/MainMenuLayout.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/drawer/DrawerContainer.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/drawer/MainMenuItem.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/drawer/DrawerMenuItemView.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/drawer/MainMenuHelper.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/chats/LinkedCustomEmoji.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/player/OnlineLyrics.java",
+    "status": "conflict"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/pillstack/PillRegistry.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/status/AxiomServiceGate.java",
+    "status": "copied"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/status/AxiomPolicy.java",
+    "status": "copied"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/status/AxiomAntiDelete.java",
+    "status": "copied"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/status/AxiomDeviceDiagnostics.java",
+    "status": "copied"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/status/AxiomSecureStore.java",
+    "status": "copied"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/status/AxiomLiveChannel.java",
+    "status": "copied"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/status/AxiomAccessState.java",
+    "status": "copied"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/status/AxiomFeatureSettings.java",
+    "status": "copied"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/status/AxiomSyncSchedule.java",
+    "status": "copied"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/status/AxiomEndpointConfig.java",
+    "status": "copied"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/status/AxiomControlClient.java",
+    "status": "copied"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/status/AxiomLoginDiagnostics.java",
+    "status": "copied"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/status/AxiomVoiceCompat.java",
+    "status": "copied"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/status/AxiomCrashRecorder.java",
+    "status": "copied"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/status/AxiomBackgroundSync.java",
+    "status": "copied"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/status/AxiomSyncJobService.java",
+    "status": "copied"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/status/AxiomLocalNameColors.java",
+    "status": "copied"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/crash/CrashLog.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/appearance/MainTabsUiHelper.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/com/exteragram/messenger/utils/text/LocaleUtils.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/com/radolyn/ayugram/messages/AyuSavePreferences.java",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/java/com/radolyn/ayugram/messages/AyuMessagesController.java",
+    "status": "conflict"
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-it/strings.xml",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-night-v31/styles.xml",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/res/xml/auth_menu.xml",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/res/xml/auth.xml",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/res/xml/shortcuts.xml",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/res/xml/contacts.xml",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/res/xml/sync_contacts.xml",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values/axiomgram_icons.xml",
+    "status": "copied"
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values/strings_nax.xml",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values/strings_neko.xml",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values/strings.xml",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values/strings_oe.xml",
+    "status": "conflict"
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values/strings_oe_glyph.xml",
+    "status": "conflict"
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values/strings_oe_general.xml",
+    "status": "conflict"
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values/strings_oe_chats.xml",
+    "status": "conflict"
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values/strings_na.xml",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-ko/strings.xml",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-ar/strings.xml",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-ar/strings_oe.xml",
+    "status": "conflict"
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-ar/strings_oe_glyph.xml",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-ar/strings_oe_general.xml",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-ar/strings_oe_chats.xml",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-ru-rRU/strings_oe.xml",
+    "status": "conflict"
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-ru-rRU/strings_oe_glyph.xml",
+    "status": "conflict"
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-ru-rRU/strings_oe_general.xml",
+    "status": "conflict"
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-ru-rRU/strings_oe_chats.xml",
+    "status": "conflict"
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-ru-rRU/strings_na.xml",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/res/drawable/axiomgram_launcher_foreground.xml",
+    "status": "copied"
+  },
+  {
+    "path": "TMessagesProj/src/main/res/drawable/axiom_formatting.xml",
+    "status": "copied"
+  },
+  {
+    "path": "TMessagesProj/src/main/res/drawable/axiomgram_launcher_mono.xml",
+    "status": "copied"
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-de/strings.xml",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-zh-rCN/strings_oe.xml",
+    "status": "conflict"
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-zh-rCN/strings_oe_general.xml",
+    "status": "conflict"
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-zh-rCN/strings_oe_chats.xml",
+    "status": "conflict"
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-pl-rPL/strings_oe.xml",
+    "status": "conflict"
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-pl-rPL/strings_oe_general.xml",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-pl-rPL/strings_oe_chats.xml",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-nl/strings.xml",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-v31/styles.xml",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-es/strings.xml",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-es/strings_oe.xml",
+    "status": "conflict"
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-es/strings_oe_general.xml",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-es/strings_oe_chats.xml",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/res/mipmap-anydpi/ic_launcher_exteraless.xml",
+    "status": "copied"
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-pt-rBR/strings.xml",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/res/mipmap-anydpi-v26/ic_launcher_exteraless.xml",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/src/main/res/mipmap-anydpi-v26/ic_launcher_exteraless_round.xml",
+    "status": "merged"
+  },
+  {
+    "path": "TMessagesProj/build.gradle",
+    "status": "conflict"
+  },
+  {
+    "path": "docs/axiomgram-1272-active-accounts.patch",
+    "status": "copied"
+  },
+  {
+    "path": "docs/axiomgram-1272-login-fix.patch",
+    "status": "copied"
+  }
+]

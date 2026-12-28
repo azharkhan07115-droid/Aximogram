@@ -1,0 +1,40 @@
+version: 0.2
+phases:
+  install:
+    runtime-versions:
+      java: corretto21
+      python: 3.11
+    commands:
+      - export ANDROID_HOME="$CODEBUILD_SRC_DIR/.android-sdk"
+      - mkdir -p "$ANDROID_HOME/cmdline-tools"
+      - curl --fail --retry 4 --location https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/android-tools.zip
+      - unzip -q /tmp/android-tools.zip -d /tmp/android-tools
+      - mv /tmp/android-tools/cmdline-tools "$ANDROID_HOME/cmdline-tools/latest"
+      - export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+      - yes | sdkmanager --licenses >/dev/null || true
+      - sdkmanager "platform-tools" "platforms;android-37" "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "ndk;28.2.13676358" "cmake;3.31.6"
+  pre_build:
+    commands:
+      - python3 Tools/fetch_pinned_dependencies.py
+      - printf 'sdk.dir=%s\nCHAQUOPY_BUILD_PYTHON=%s\n' "$ANDROID_HOME" "$(command -v python3)" > local.properties
+      - python3 tests/test_axiom_core.py
+      - chmod +x gradlew
+  build:
+    commands:
+      - export NATIVE_TARGET=arm64-v8a
+      - export CMAKE_BUILD_PARALLEL_LEVEL=2
+      - ./gradlew --no-daemon --max-workers=1 --console=plain -Pkotlin.compiler.execution.strategy=in-process '-Dorg.gradle.jvmargs=-Xmx5g -XX:ActiveProcessorCount=2 -XX:+UseG1GC -Dfile.encoding=UTF-8' :TMessagesProj:assembleDebug
+  post_build:
+    commands:
+      - mkdir -p output
+      - apk="$(find TMessagesProj/build/outputs/apk/debug -name '*.apk' -print -quit)"
+      - test -n "$apk"
+      - cp "$apk" output/Axiomgram-1273-arm64-debug.apk
+      - "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs output/Axiomgram-1273-arm64-debug.apk > output/signature.txt
+      - "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging output/Axiomgram-1273-arm64-debug.apk > output/APK-metadata.txt
+      - python3 Tools/check_axiom_apk.py output/Axiomgram-1273-arm64-debug.apk
+      - sha256sum output/Axiomgram-1273-arm64-debug.apk > output/SHA256SUMS.txt
+artifacts:
+  files:
+    - output/**/*
+  discard-paths: false

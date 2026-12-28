@@ -1,7 +1,10 @@
-# Axiomgram reproducible build
+# Axiomgram 1273 — source checkpoint
 
-The workflow downloads pinned Exteraless 13.4.6, verifies archive and overlay checksums, restores the custom UI/fixes and exact dependencies, builds fresh arm64 native libraries, checks APK metadata/signing and publishes a GitHub test pre-release on success. The complete core source export (with pinned dependency bootstrap) is included in releases.
+Migration of the supplied Axiomgram UI/customizations onto pinned Exteraless 13.4.6.
+Target: `13.4.6-Axiomgram.1.1.4`, package `com.axiomgram.app`.
 
-Push this folder's contents to the repository main branch, including the hidden .github folder, to start a build. workflow_dispatch supports manual reruns. Optional repository secrets: TELEGRAM_APP_ID, TELEGRAM_APP_HASH; for original signing, RELEASE_KEYSTORE (base64), KEYSTORE_PASS, ALIAS_NAME and ALIAS_PASS. Secrets are never included in the source export. No donor APK libraries are used. An obsolete, unused old wallet static archive is omitted from the overlay.
+**Not an APK or verified Android release.** Host regressions, Java syntax and XML checks pass; Android typecheck, native build and prolonged device testing remain pending.
 
-Source runtime verification remains pending; see the generated source docs. Without the original signing key, output is debug signed. Repository write access and workflow permission are required to upload this setup through an integration.
+Read [migration details](docs/AXIOM_MIGRATION.md), [validation status](docs/AXIOM_VALIDATION.md) and [build instructions](BUILDING.md). The 23 external dependency trees are restored with `python3 Tools/fetch_pinned_dependencies.py`; their exact commits are locked in `docs/pinned-submodules.json`.
+
+Original project licenses and attributions are retained. Exteraless upstream: https://github.com/exteraless/exteraless.

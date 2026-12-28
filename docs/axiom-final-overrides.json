@@ -1,0 +1,872 @@
+[
+  {
+    "path": "BUILDING.md",
+    "sha256": "60541f001a8e96195e1804eb9982c25bfd1b5e8dee8d70c7f5ea58cb841f9ebc",
+    "added": false
+  },
+  {
+    "path": "README.md",
+    "sha256": "abf9d73bba9a2ed923528d86eda20d52ba5416955e06fd5d7f295c63dc21b56f",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/build.gradle",
+    "sha256": "02d8277affe4b39709accec49685b14e9fd22cb6824376d6c1bea116cc59adc2",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/proguard-rules.pro",
+    "sha256": "6140e396cd803759a220bcd3d160724a30e6e26ddb9d5f1fcc12b5c28eefae2f",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/AndroidManifest.xml",
+    "sha256": "3dd376235b3b35c87667b10a0a86d50013cfe1028a9b777782962d1825c0af7e",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/assets/axiomgram.attheme",
+    "sha256": "c05d6fbe2579bee20e5422ab299217f3c001cefba8ac4d06cce2b661714be77b",
+    "added": true
+  },
+  {
+    "path": "TMessagesProj/src/main/assets/fonts/Inter-OFL.txt",
+    "sha256": "5dd548d31a85f756e01d63e00d7faf1e324103ed3e9102fcbbabf2cc2db6dd39",
+    "added": true
+  },
+  {
+    "path": "TMessagesProj/src/main/assets/fonts/rextrabold.ttf",
+    "sha256": "4a32f4b89b303d976147491a18fc1b2a855bd353b5c2c7103c788c65d77c7c87",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/assets/fonts/ritalic.ttf",
+    "sha256": "fb945246a809ba5458d38f7cb77d1f845f08b50f3c9fe1b780d1fd3c252d988f",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/assets/fonts/rmedium.ttf",
+    "sha256": "e3ef968ab3f84adb1198621a9716511f389b9e0eccfd5ec2463758327c47216c",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/assets/fonts/rmediumitalic.ttf",
+    "sha256": "3b1982bc6108f1cc9d3e21458422e90a7f719f8dea60a97fdb705c9b127271b5",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/assets/fonts/rregular.ttf",
+    "sha256": "f9d01668fa127232033542eb282f0344960b58b909a340efbbd70177df9dee77",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/ai/network/Client.java",
+    "sha256": "5076c037b03002faf4c5b6410c9911beb530eaea95cf89fd9ee2b5811331059b",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/appearance/MainTabsUiHelper.java",
+    "sha256": "3a8c8cbf13f135e0c2459fe645ab673880d45d6e73044b336b566cfe90885711",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/chats/LinkedCustomEmoji.java",
+    "sha256": "1dbc69731a54be8894a1b0ce2bbb8fcc741225db22944741de21a1bd1b0ba0e6",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/crash/CrashLog.java",
+    "sha256": "6754d251e5799c9bd975e2afe70546fbc34b1240d54b82483aaf516038d72047",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/drawer/DrawerAccountPickerView.java",
+    "sha256": "7a1d6b84c9a7634ffdf16820713047acd89e93ada89ca1736c78d9116b16d0c5",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/drawer/DrawerContainer.java",
+    "sha256": "dabeed3cf9939d1654f1d42d64ee4e67b63b212c9369836a1df6c1188524ccda",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/drawer/DrawerMenuItemView.java",
+    "sha256": "67efa329972c390aedd2c2ce62cfe097a48bfa4e9deddec2a810eb52fd18eb38",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/drawer/MainMenuHelper.java",
+    "sha256": "5aecccb56f963ba971aeb7b35bc76e4adffb02fa0c6e79c0fc655d631e33b135",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/drawer/MainMenuItem.java",
+    "sha256": "2832933db4d63732580b52b0cee613e200a90e07b6f113fbe304956a9e2e80d5",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/drawer/MainMenuLayout.java",
+    "sha256": "641f430b6a2ce6b35659741bb8a0ac187e60e1856e9c74b080c917aa5f9d8873",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/pillstack/PillRegistry.java",
+    "sha256": "f262ce40756de9b98638dda59fbd167bd32fbe9e42634b717f094d29b8fbd879",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/settings/AboutHeaderCell.java",
+    "sha256": "32968a155fa7cf53e417fda6a1336333de587ab76235567d82f9f27ca24fed5c",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraAyuMomentsActivity.java",
+    "sha256": "17b342311a1691a24e1c0f12872455f1f2215e329d16cf25ef1a977dbac8f531",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraGeneralActivity.java",
+    "sha256": "e32382789898f2a39319b662ffb552f881a4aab7e30fb845c26b052345338ec0",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraOtherActivity.java",
+    "sha256": "ebb0a7ab6fcb949c14d311b36d58b412410f8b19381aa7a863ce1aa3b1555b1d",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraSettingsActivity.java",
+    "sha256": "d8eedaa988d131140a08bd50658cd34549efc2d6d781f921e69a92700344ebda",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/status/AxiomAccessState.java",
+    "sha256": "28a58f8c82c30fb5260d7915b91079331f757b18067eda4b651d14c862c9d9c9",
+    "added": true
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/status/AxiomAntiDelete.java",
+    "sha256": "3691eb890c9cca49e3444c5b776fb5f7dba006cae475fc7afa481558c975b7e7",
+    "added": true
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/status/AxiomBackgroundSync.java",
+    "sha256": "7f3411db1c60e8ebacf92aed1594b14c6dd3e982c25828691127c391256dd596",
+    "added": true
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/status/AxiomControlClient.java",
+    "sha256": "1c786d7b1c7b8c10d56ad4569d996ae441ec37fa2853c5c6e49a11db30cb205b",
+    "added": true
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/status/AxiomCrashRecorder.java",
+    "sha256": "5e7c6a7067c610d11e0ef921bae66fd9d75d3373e1d7a6e889330b3945bdc403",
+    "added": true
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/status/AxiomDeviceDiagnostics.java",
+    "sha256": "d02804eb12c372a6a310404286093770a7ba76a96de4f8e56c9472068ce08b29",
+    "added": true
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/status/AxiomEndpointConfig.java",
+    "sha256": "2a313fed3be9c60414f0b1ee6acd9918be924eb929de65bab84d946e91e4f64d",
+    "added": true
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/status/AxiomFeatureSettings.java",
+    "sha256": "93caf668daeb81d0e3e428da2595acbec10bb3bcecd4ce26f8473b9e3d737ce8",
+    "added": true
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/status/AxiomLiveChannel.java",
+    "sha256": "14d16e9f64dc3dc83a40dd1ab0a82b1942555609f6dac6131d589202ee2df04c",
+    "added": true
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/status/AxiomLocalNameColors.java",
+    "sha256": "139559834eff81f4097ef2f376b7f96aa2643ccca92a5472e89deb88c2d35a42",
+    "added": true
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/status/AxiomLoginDiagnostics.java",
+    "sha256": "9c2b1929ca88de37eda45380dca8de466b710539447125c4d5c411ceae15a4d2",
+    "added": true
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/status/AxiomPolicy.java",
+    "sha256": "ec679fd4a1eea4a903fe44f4a3ab5f8680fb07aa2ed549b3d66ad778c9a8f3c5",
+    "added": true
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/status/AxiomSecureStore.java",
+    "sha256": "453101d5121fcb9c57f0d0a32cfbf31d7cdff71b9cce013cdc81bdd492575bea",
+    "added": true
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/status/AxiomServiceGate.java",
+    "sha256": "4afeb56c3c4fec5e87862ef0a78583dc7d2e61bbeac7d84876c62e981263d6df",
+    "added": true
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/status/AxiomSyncJobService.java",
+    "sha256": "433587b087c8b8cd6b5f0facb1bae7b20700dc88546b1758670cfd7582cf4303",
+    "added": true
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/status/AxiomSyncSchedule.java",
+    "sha256": "cbd6e3369940d20f609138172a69db702317889418c332d886068ebef4907af9",
+    "added": true
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/status/AxiomVoiceCompat.java",
+    "sha256": "037592ebaeb147cf7791dd0d421584eb0419dbfc7031b18d7bf8afa907a6866e",
+    "added": true
+  },
+  {
+    "path": "TMessagesProj/src/main/java/app/exteraless/updater/GitHubUpdater.java",
+    "sha256": "a768bb60b89991aecaf24361ca6d4eec9442a9f47be8102c3447c5385813326b",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/com/exteragram/messenger/utils/text/LocaleUtils.java",
+    "sha256": "dc76a20bbca2417c83344446c9bb27bbd7f5b8748fc5b47e76bd8c42ab76c49f",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/com/radolyn/ayugram/messages/AyuMessagesController.java",
+    "sha256": "3a15d4d30d68bbba9b61502896220a970091f5d8ebf6f1af482fb558d08f32a3",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/com/radolyn/ayugram/messages/AyuSavePreferences.java",
+    "sha256": "ec72a8a9e4b15050329d429c6540f0c5ae770ba000741bb399ddb9577996f4e0",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java",
+    "sha256": "0b87f0c5f7c868727b04623275d256b7b2518a285760fc6b33be5cbfa130b039",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java",
+    "sha256": "f97098baf4a1bf0fce24633cf455e3bbcdb668f9b49deffe6a58a19e1b42f5ee",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/messenger/DownloadController.java",
+    "sha256": "fef5725470a49481b88ef9bc2cf00ef2e640b83a3eb39d90393faf031d022afc",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/messenger/FileLoadOperation.java",
+    "sha256": "95d2a13b88c66286051b1277b0083eaee6328d4a82e9f0414b4a9a4ab6c5f934",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/messenger/GooglePushListenerServiceProvider.java",
+    "sha256": "bf8113fded33f0a07ca71354fac0d381f0cdc9768af52d0b7ec4a8a2a28400af",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/messenger/ImageLoader.java",
+    "sha256": "287429bacbc1ce081b57ebae3e5be90c1181482cfdee5ccaa3eb844045a5b8d3",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/messenger/LocaleController.java",
+    "sha256": "649ae11bc2a59ddf2b33b02e87f6487fbc8f69127111c0c746d96df182a52452",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/messenger/LocationController.java",
+    "sha256": "242b70239c074dad940aef04e5123e9c00a5a72991e30a1216dfda64f253ce71",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/messenger/LocationSharingService.java",
+    "sha256": "071bd0d747fc72cc54a725b0de6317ab45c7839b6a6d120b50c009bf6b8fcf2d",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java",
+    "sha256": "daf202656efc89d7ffb634a89e5d89431ef586f8cbb4f4d7138bfc5caf73bb4c",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java",
+    "sha256": "84ab4258d29131e5623a03297136ad4bfab3ed9c9a45212e6ff6e9267ae582ea",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/messenger/OwnMessageTrash.java",
+    "sha256": "301ad978943ba28a9ceb71f3fe1cd1783c52ac955a01fa70bb8c518b14974728",
+    "added": true
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/messenger/PasskeysController.java",
+    "sha256": "2c63808e98be212c82c12138759dd0c5fda509e7ccfec3132abf5cd58a0416ee",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java",
+    "sha256": "bfbec9416d5ed1f8d1d055ee0dd47584a213b83d38eb8731c02bc7932a165542",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/messenger/StopLiveLocationReceiver.java",
+    "sha256": "801845cf11adb4872daff8db42d6c985c343d77504d38a57d5bc07e1ee47fe69",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/messenger/UserConfig.java",
+    "sha256": "2cbe5409848b178713336e4d7fbd60b6f20e0f28d73e91aa1becbacd9c75182d",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/messenger/UserObject.java",
+    "sha256": "a8dba46b8066c88b6727e15bf0962caffb4402445f272a88ad7b6f5e131c189f",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/messenger/voip/VoIPPreNotificationService.java",
+    "sha256": "cf30cbd2b0d6c1eee3c7af8e65606edc209d776500a827843b5d5031e0a4a5a5",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java",
+    "sha256": "39de6b5aeb1dc4b71fec834ef3a20d6f31c8c6fe2bfc2c70bfadd93e0f4805ac",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/ActionBar/Theme.java",
+    "sha256": "4b790ecbc54ab04a99ff517c86e44512202dc499042b5fd65a0a2cfd39f196ee",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/AudioRecorderSettingsActivity.java",
+    "sha256": "3c0909337876435ae0745e1d70370927827146a70aa6957b3485dc5ed2d1bffd",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatActionCell.java",
+    "sha256": "9eca71b31d93f56c1331f6a0067c7069f99fa499ea166176f47245753cfb28e0",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java",
+    "sha256": "3936f779116f018497a9b32e4b04c55ce2363d02e78be04de75eb99310ee1e9a",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java",
+    "sha256": "ecebb7516f2f524acd53681d89d2b8f53da68bd71e3bcd0301880bedbd799121",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/Cells/SessionCell.java",
+    "sha256": "9e89f6aa8b1eb2b153cf48a313ea8df6f99e2867658f841f0d749ebb7ca5608d",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/Cells/TextCheckCell.java",
+    "sha256": "ab9bb9ff929800dc8e75e12a05c24501afb8ecbdb5eafd425354d13e39745df6",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java",
+    "sha256": "cf1f273c7ceeb48ab956e4d568d92d9d2248488cc4741a19ee7b0b8ec3f8f8a0",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java",
+    "sha256": "d23d2dae7d01ebaf945ef76ac90d7ef305519492f7c25e7f574a73fd87bfbba9",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/Components/FragmentContextView.java",
+    "sha256": "49fb47c39c0d6f50b210fd3a297a22260eab6f322449c405e5353537247c8a95",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/Components/RecordedAudioPlayerView.java",
+    "sha256": "1fac66c620f6f3776be39fb42360a0b07e17f118a9cdfb00a4dcf49ffbca3ef3",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/Components/SharingLocationsAlert.java",
+    "sha256": "7ae1767d09ad295f03ac06e0f8207ebc14ad19668cfaea9a313ca4eb4953e575",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/Components/Switch.java",
+    "sha256": "54c25561dd513df7bebfe992a725c0fafd29b75e88af36016a09e6bec8e89508",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/Components/blur3/BlurredBackgroundDrawableViewFactory.java",
+    "sha256": "fb5652b15c00170baf955df625d0af66fda1e76c3113e92e997868b9ed8b3d4e",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/Components/blur3/drawable/BlurredBackgroundDrawable.java",
+    "sha256": "cf8300b1bbed23acc08e1aa8145f5dfeb9071912d767d1a953f3b79fd30ef9ee",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/Components/blur3/drawable/color/impl/BlurredBackgroundProviderImpl.java",
+    "sha256": "9bcfd5397456a704c76a2d51e59e35db84c0ff4c616df2ade64175c8adb75e4c",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/Components/glass/GlassTabView.java",
+    "sha256": "a9b7bc7e30303c15be4a1f844cb056f3a3aafd3e1cf16aafcc499d965c33dfa4",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/DataSettingsActivity.java",
+    "sha256": "63e0dc586bb08a5dbd0912b2dc790208b46d1da78bfd68c87be601d98362ea24",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
+    "sha256": "2ee0c70959e9d757378d64e382abe52ac8c48daa0874f99dcb87140abb982841",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/IntroActivity.java",
+    "sha256": "f4485e8b6e1d9f75940b546defa5a3960f3feab805f3eeae7f62f45f6a597822",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java",
+    "sha256": "2f28f03e94d7698edc488cb1c6faaeb1542ae3b24a16074700f9bbe72118b16e",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/LoginActivity.java",
+    "sha256": "839ef6655beeec590cd1278a4fa2b26824cf2ab17b37c87386b3f216d4ead843",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java",
+    "sha256": "6eaf7efc6ad02b841e60b688be453110d8135091a423c69a14666a800835df7a",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/NotificationPermissionDialog.java",
+    "sha256": "fce84e794cd351ba5a0b26758a523cdac338981c3ef0b14c4ea9bcebb4e6dcd3",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/OwnMessageTrashActivity.java",
+    "sha256": "ded653af9ccaec49fb40b6a79b2d629b1de2614f847eeeafd851d36e635eec17",
+    "added": true
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/PrivacySettingsActivity.java",
+    "sha256": "82fac6a3e8bfb45a937f250aba6a72fd1af26c9889caffb692cb76b599b2989c",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/RestrictedLanguagesSelectActivity.java",
+    "sha256": "194a636f1980f5b3a9315c75ce437447fb57bbebcb6ab7de1c8b1a6813be32a1",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/SecretMediaViewer.java",
+    "sha256": "71c2086dd119847711ad86a5cffebc955b2cdf36b06a2bb799a83d8aaf2b42c1",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/SessionBottomSheet.java",
+    "sha256": "e5e080c1a6b91e042f03eecb2aeb0d7134b9138cda565da6a278288d07cf45d0",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/SessionsActivity.java",
+    "sha256": "b869b640a043cebb47731c22524456d5fdc096856919cf170bc3dc9461f4f233",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java",
+    "sha256": "878138f67510e9ed30993e203379e557a9c02beea08a46f4b92cfb6f3997dec4",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/Stories/PeerStoriesView.java",
+    "sha256": "278adec423da079f1022fad353a93bc27cd373a13fb4c53c868e5ed2c2e7c050",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/Stories/StoryViewer.java",
+    "sha256": "9d3b93df6dcbffbfb4ebc91458c4fdbbc0a54986cad0edffa9f389596c8eae5b",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/ui/ThemeActivity.java",
+    "sha256": "42cf683c34a75ca10e6e496f92b6f50f66a471d5113471dd9d2665cfcfd56305",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/utils/glass/GlassEngine.java",
+    "sha256": "0390eb0c3068477c4c9fb9557190c4ab010ae2441fdee1fc073c2ca0e6c4609e",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/org/telegram/utils/recorder/audio/AudioCapture.java",
+    "sha256": "6c6477d5fe6554a6ef198a17b65466fe4d28613dbe708d7aff817b9615de037d",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/tw/nekomimi/nekogram/NekoConfig.java",
+    "sha256": "3ccd821ab060f8ad9ecf32873d3711a9fe285e5b4f0b4a7675cec428b90a8705",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/tw/nekomimi/nekogram/NekoXConfig.java",
+    "sha256": "c7b7800a70b3dc39ab6980bcefc6951df675127877ee731726380346ab32af50",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/tw/nekomimi/nekogram/config/ConfigItem.java",
+    "sha256": "bc6b39ce471e8c5a1acf7f7e2ade5b6a12d4260d234bda6ed47c723779b77c68",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/tw/nekomimi/nekogram/helpers/TimeStringHelper.java",
+    "sha256": "6dd95595f9735dadc1d2c3df46950975369f5817098ee049c03f37c3e676e331",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/tw/nekomimi/nekogram/helpers/TypefaceHelper.java",
+    "sha256": "0f1bf0152c42b5a2a9a46301b9629af901f202e6339611acbc4fc53095615b51",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/java/tw/nekomimi/nekogram/settings/NekoAboutActivity.java",
+    "sha256": "aa3dfa92b0199d2e835ee320061e702379d4454ac63f40703c58477c90eaf92f",
+    "added": true
+  },
+  {
+    "path": "TMessagesProj/src/main/kotlin/app/exteraless/appearance/AppearanceConfig.kt",
+    "sha256": "6fd832974908eb7fefd5a3c87e3a6fcd05414d6dbceb905501b57dc3f44d78e5",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/kotlin/xyz/nextalone/nagram/NaConfig.kt",
+    "sha256": "920e458776b4a92b28fa1d7d8100ce89a8b7491e26daa76a79b43c0d73a3f211",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/res/drawable/axiom_formatting.xml",
+    "sha256": "99946043886c2faa52a96012ead92ea6a2bf729ad7e4dc5cde05f94fe26076e4",
+    "added": true
+  },
+  {
+    "path": "TMessagesProj/src/main/res/drawable/axiomgram_launcher_foreground.xml",
+    "sha256": "422046c07eec4cedbabf7eef5f285a8552db5e7996e5f0dd64d69245647486bb",
+    "added": true
+  },
+  {
+    "path": "TMessagesProj/src/main/res/drawable/axiomgram_launcher_mono.xml",
+    "sha256": "594d83b7d65564f9220e6b71e125c778a494f80dbd16dd4fe7816933803b7426",
+    "added": true
+  },
+  {
+    "path": "TMessagesProj/src/main/res/mipmap-anydpi/ic_launcher_exteraless.xml",
+    "sha256": "d1722fb52e8ed066f84d84b313219c5f6356eef5e4012505a8940fcc5917a740",
+    "added": true
+  },
+  {
+    "path": "TMessagesProj/src/main/res/mipmap-anydpi-v26/ic_launcher_exteraless.xml",
+    "sha256": "54dc82a500667a0704325aef8bfff500570d0b8827b5f5e79114de3a9d5e21b3",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/res/mipmap-anydpi-v26/ic_launcher_exteraless_round.xml",
+    "sha256": "54dc82a500667a0704325aef8bfff500570d0b8827b5f5e79114de3a9d5e21b3",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values/axiomgram_icons.xml",
+    "sha256": "fe11a379a22def13be4c519307216c4ce82ff079c23a25cadd1c434122e4b027",
+    "added": true
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values/strings.xml",
+    "sha256": "7579d2ac35af2536bf4bf29634fc5f7d1412034a762613ace9374d2b256f4f44",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values/strings_na.xml",
+    "sha256": "23b323b9869ed94de7ab3d04f4bd966367de9e25d99ecd5d61bebc0573220c8d",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values/strings_nax.xml",
+    "sha256": "f1b33e4b2255aabec945fb34e55d6eeeb030b21063d95039c929693ad93a07dc",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values/strings_neko.xml",
+    "sha256": "a8269fa13f507c7fcd8f24029f1e2a385069f86f3c0551473167d7e8abd11f05",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values/strings_oe.xml",
+    "sha256": "f7745c3433892e1ed65b857613ad46254620b96a53996b97408d3d2c70ddaf3c",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values/strings_oe_chats.xml",
+    "sha256": "74a16f1bd6e90fc7b815849c366ce4d30cf8b839021f7106f7ced767fe608ea9",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values/strings_oe_general.xml",
+    "sha256": "cd6ec233db1c869411a855774bb01ad74c919bce5696e73c476d2178fd75425e",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values/strings_oe_glyph.xml",
+    "sha256": "c944507aca9096eee72ad16e81c7e232e6e561acbfe3333048d4f1fc71be79ab",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-ar/strings.xml",
+    "sha256": "56ab937df62fbad50e483b7369e81cd868bbc8b36c625dcb50ba0fff6ac3ff51",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-ar/strings_oe.xml",
+    "sha256": "cf2ebc10a222b80506365912033c8f44ba8122c1f67afe299eeac09838db3982",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-ar/strings_oe_chats.xml",
+    "sha256": "70a69a0491cf77baa1572c5c680315c677495954460562abbb01d381b729f3dc",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-ar/strings_oe_general.xml",
+    "sha256": "1846527d3962a52663d9ae68980a14a20babb34e1c8f128dfe86b9c3e92e8ebc",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-ar/strings_oe_glyph.xml",
+    "sha256": "f6c8814736759f17073bdfb6fca39d22ef6d4cc967a5cae3f5709dfe590d93a0",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-de/strings.xml",
+    "sha256": "45aa6fe4e965f128418c44fed06ba57173a02287545662414d05ef357568767d",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-es/strings.xml",
+    "sha256": "746e51a3409513495f5e386e01782d21baaa01822694d6cef8e56bfef56f1551",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-es/strings_oe.xml",
+    "sha256": "87dc36aa724f3cf75f77db6db479b21e6eeea87da735813880e14aeeda4d776e",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-es/strings_oe_chats.xml",
+    "sha256": "0cae951a286c59f484725cd0f4e7ebebcb0d1f81ddeb764f20ede3d955279778",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-es/strings_oe_general.xml",
+    "sha256": "d555790fadd4a96d95f65ed5e52f859d221640bfeecee3919af9cb630faf1add",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-it/strings.xml",
+    "sha256": "664e3cc5ad9bde9d9a4e74a26d38d3a3c7cce8f69f4b7e5c8afb7dd2cf3f862c",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-ko/strings.xml",
+    "sha256": "9086c6ce5fb84abf3e47b10723de21d29993ade2b77535a201b3e45b0af37530",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-night-v31/styles.xml",
+    "sha256": "980a5f07f1a8c447629907ca7bbe664a4435ca7019c5499d07c2faca9f641c26",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-nl/strings.xml",
+    "sha256": "6853a3d8c752e1f1f6ef2c34e58b47e1b502bb7dad88fc2ef5413294fab0f361",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-pl-rPL/strings_oe.xml",
+    "sha256": "d220098915f8e46adc47c3f112070713ca522f853f6738ed6af3fb5e513ede78",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-pl-rPL/strings_oe_chats.xml",
+    "sha256": "189ade9bbbfed45e7c85e31ee015bced2f0d4379577983b702302cbe13b80023",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-pl-rPL/strings_oe_general.xml",
+    "sha256": "f657d877ae04fe153a7897fba9ba20490cb81337f83d252c9c3ce6804a51c920",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-pt-rBR/strings.xml",
+    "sha256": "505f9283e92a2e09fac1bf5661189ee3af675fa59a10e3fa56c9418c716a6841",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-ru-rRU/strings_na.xml",
+    "sha256": "ce382aed6965d88b61cb43d57641a57e27bbfc2a18d49fef18b9419d260dfdfb",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-ru-rRU/strings_oe.xml",
+    "sha256": "d0aafbf2969224c0dccafebcdabd1b0929ab7079f13f91815dd92f4572ec9798",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-ru-rRU/strings_oe_chats.xml",
+    "sha256": "2e7e539f6779f1cbb1e16d32c79e46a6c2feecbe1cb594f1ed7c0d11d4c4bd6b",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-ru-rRU/strings_oe_general.xml",
+    "sha256": "c727924281929b924663e1c1e979e0a7d0a46f5dbe87c5587006738feb65149e",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-ru-rRU/strings_oe_glyph.xml",
+    "sha256": "a1fd9297e969ba51c4aaa85bf59ba2939eaf04949f04c3a9130b1459b275c1d3",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-v31/styles.xml",
+    "sha256": "ca222d0ad3239246b12eaad107615a960070ebd6f99050f5c0a3e517e64aac0e",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-zh-rCN/strings_oe.xml",
+    "sha256": "d805b00d4860eaa29be83d56065a394530e4fe75a305d10a576dc06e7343fd84",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-zh-rCN/strings_oe_chats.xml",
+    "sha256": "38d61af06bc3db132498bc8e2bb9591b1bee052742473aba766ba9f04dd319ed",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/res/values-zh-rCN/strings_oe_general.xml",
+    "sha256": "b9ffbd84633a0b28f5793d580e2086d24685b7033ca35793162b081821a80eb1",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/res/xml/auth.xml",
+    "sha256": "14bdd514093337a70e3cf33f265f79bd84bf71dd4be3343c9ddeaac1d87bd55a",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/res/xml/auth_menu.xml",
+    "sha256": "a9e557f0c9cfc83f117e7f9348d034ccb0843983a39dc6e2cb01d6cf5746b924",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/res/xml/contacts.xml",
+    "sha256": "97b4e231fca575f12657245e21565782139ba01d2163465062f3e18181f1be2d",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/res/xml/shortcuts.xml",
+    "sha256": "69a8c85a1364eda1a1f152e1097295bb3c46d3f9ed2118685b78324e10042340",
+    "added": false
+  },
+  {
+    "path": "TMessagesProj/src/main/res/xml/sync_contacts.xml",
+    "sha256": "ff60051dfbca5d3e40bcec9443c5eaae6974966f15dcff7da5731969d5d48f3a",
+    "added": false
+  },
+  {
+    "path": "Tools/check_axiom_apk.py",
+    "sha256": "cbca5cf10b0e1ec0553422a9ea37abfde2ddf991c1a5e535dfcd0e1235da09ca",
+    "added": true
+  },
+  {
+    "path": "Tools/fetch_pinned_dependencies.py",
+    "sha256": "e9eb771439df7d75c2dc019058db54e9475a6d2dcea350e7e1340e80fc1bd7f2",
+    "added": true
+  },
+  {
+    "path": "buildspec.yml",
+    "sha256": "43f1f3bb733d71df342e0bc1ff5771e57318ad64fb565698264e3122372ce5e9",
+    "added": true
+  },
+  {
+    "path": "docs/AXIOM_MIGRATION.md",
+    "sha256": "a120147e6b3d5297b50661a9b2620ce99a1eb7f6be777e723c76b5229c90fc72",
+    "added": true
+  },
+  {
+    "path": "docs/AXIOM_VALIDATION.md",
+    "sha256": "1238cb22979ddb7f369d1f5379414917646aa92ea3b22f7c5b0bae5816229a8e",
+    "added": true
+  },
+  {
+    "path": "docs/axiom-migration-files.json",
+    "sha256": "689d48c3396525cec9978de55ae7c4cc00d6bee15f305e093995463742bfdb72",
+    "added": true
+  },
+  {
+    "path": "docs/axiom-ui-assets.json",
+    "sha256": "4d51fa10833beae7c5afc073846481d737f809f817ce28f36c37a62df9dd2332",
+    "added": true
+  },
+  {
+    "path": "docs/axiomgram-1272-active-accounts.patch",
+    "sha256": "10430bcaffaa9cf7d017b3568e98527020dc2bf6c99c455c439054c559f7bf48",
+    "added": true
+  },
+  {
+    "path": "docs/axiomgram-1272-login-fix.patch",
+    "sha256": "47226ba6810ffda946ba0dffbb043704e1b91d46a76a00c80b2445359fb2c5c8",
+    "added": true
+  },
+  {
+    "path": "docs/pinned-submodules.json",
+    "sha256": "d1daa398489129d456996de1a41d5be56a60eacad7b6f2221624f1220ac89dfe",
+    "added": true
+  },
+  {
+    "path": "gradle/gradle-daemon-jvm.properties",
+    "sha256": "4053f24158320b370bca9286815529436b3dd8702da0d9d0cbf68995759cdcce",
+    "added": false
+  },
+  {
+    "path": "gradle/wrapper/gradle-wrapper.properties",
+    "sha256": "7daef745da7a40c091bebb2f0111e80cd7a10b8a1da10be1492d7255e6046996",
+    "added": false
+  },
+  {
+    "path": "gradle.properties",
+    "sha256": "e7c206d128c9e2f2205b65b1782c3355fcb755d6a82af5675ba8b23317999634",
+    "added": false
+  },
+  {
+    "path": "settings.gradle",
+    "sha256": "b92ed130d2fa43878d972c2f166dd7dd0b485987fbc3d59727b30fc940f7e762",
+    "added": false
+  },
+  {
+    "path": "tests/test_axiom_core.py",
+    "sha256": "f6f51c727385c1d7849a4914644a9cb53ad826d6ad4d2ca86ba1295c076e1319",
+    "added": true
+  }
+]

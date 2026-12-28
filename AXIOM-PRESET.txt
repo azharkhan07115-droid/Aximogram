@@ -1,0 +1,25 @@
+Axiomgram 1.1.18 (1287) • ON • Android source
+Based on azharkhan07115-droid/Aximogram at 71dbc869159733c7b7f1e7b9428cb43b22545dd5.
+This is the expanded Gradle project. Provide your own Telegram credentials and release signing configuration as in BUILDING.md and TMessagesProj/build.gradle.
+These are editable fresh-install defaults. Existing preferences and per-account overrides take precedence.
+The first four switches send signals, so they are false when hiding them is ON.
+ON includes GhostScheduledSend, which can delay sending by about 12 seconds and show reminders. Turn off scheduled sending in Ghost Mode for immediate delivery.
+Telegram Premium entitlement and server restrictions are unchanged. No private signing keys or local.properties included.
+Raw stored defaults follow.
+sendReadMessagePackets = false
+sendReadStoriesPackets = false
+sendOnlinePackets = false
+sendUploadProgress = false
+sendOfflinePacketAfterOnline = true
+showGhostInDrawer = true
+showGhostModeStatus = true
+GhostScheduledSend = true
+disableChoosingSticker = true
+ignoreContentRestrictions = true
+ForwardProtectedAsCopy = true
+EnableSaveEditsHistory = true
+MessageSavingSaveMedia = true
+SaveLocalLastSeen = true
+OEAyuSaveReadDate = true
+ReplyToDeletedAsQuote = true
+localPremium = true

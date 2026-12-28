@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="AxiomDiagnosticsTitle">Diagnostics and performance reports</string>
+    <string name="AxiomDiagnosticsInfo">Optional Firebase crash reports, basic usage events and loading timings. Tap to manage or send a test report.</string>
+    <string name="AxiomDiagnosticsConsent">Allow this app to send crash and supported ANR reports, basic Analytics events and performance measurements to Firebase? This also works in test builds. Custom diagnostic events contain operation names, outcomes and durations, without chat content, phone numbers, account IDs or message IDs. Firebase may collect device/app metadata and an installation identifier. Advertising consent remains denied. You can turn this off here at any time.</string>
+    <string name="AxiomDiagnosticsEnable">Enable diagnostics</string>
+    <string name="AxiomDiagnosticsDisable">Turn off</string>
+    <string name="AxiomDiagnosticsTest">Send test report</string>
+    <string name="AxiomDiagnosticsTestQueued">Non-fatal test queued. Reopen the app later and check Crashlytics; delivery is not yet confirmed.</string>
+</resources>

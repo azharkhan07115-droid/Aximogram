@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="DownloadingModel">Загрузка модели…</string>
+    <string name="DownloadingModelInfo">Не закрывайте это окно, пока языковая модель скачивается.</string>
+    <string name="ModelUnzipping">Распаковка…</string>
+    <string name="VoskTitle">Офлайн-распознавание</string>
+    <string name="VoskLanguages">Языковые модели</string>
+    <string name="VoskDownloaded">Загруженные</string>
+    <string name="VoskAvailable">Доступные</string>
+    <string name="VoskLanguagesInfo">Нажмите, чтобы загрузить или выбрать язык, удерживайте для удаления. Распознавание работает офлайн на устройстве.</string>
+    <string name="VoskModelSelected">Активна</string>
+    <string name="VoskDownloadBusy">Уже скачивается другая модель</string>
+    <string name="VoskDownloadFailed">Не удалось скачать модель</string>
+    <string name="VoskDeleteModelConfirm">Удалить модель?</string>
+    <string name="VoskModelsShort">Языковые модели</string>
+    <string name="TranscribeProviderVosk">Vosk (офлайн)</string>
+    <string name="TranscribeProviderSystem">Системное распознавание</string>
+    <string name="SystemSttService">Сервис распознавания</string>
+    <string name="SystemSttServiceDefault">По умолчанию (системный)</string>
+    <string name="SystemSttServiceNone">Сервисы распознавания не найдены</string>
+    <string name="SystemSttRequiresAndroid13">Системное распознавание доступно с Android 13</string>
+    <string name="VoskNothingRecognized">Речь не распознана</string>
+    <string name="TranscribeSetupAction">Настроить</string>
+    <string name="TranscribeSetupCredentials">Распознавание речи не настроено</string>
+    <string name="TranscribeSetupVosk">Офлайн-модель не скачана</string>
+</resources>

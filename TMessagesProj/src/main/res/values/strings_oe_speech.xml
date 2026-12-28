@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="DownloadingModel">Downloading model…</string>
+    <string name="DownloadingModelInfo">Please keep this window open while the language model is downloading.</string>
+    <string name="ModelUnzipping">Unzipping…</string>
+    <string name="VoskTitle">Offline recognition</string>
+    <string name="VoskLanguages">Language models</string>
+    <string name="VoskDownloaded">Downloaded</string>
+    <string name="VoskAvailable">Available</string>
+    <string name="VoskLanguagesInfo">Tap to download or select, hold to delete. Runs locally on your device.</string>
+    <string name="VoskModelSelected">Active</string>
+    <string name="VoskDownloadBusy">Another model is downloading</string>
+    <string name="VoskDownloadFailed">Couldn\'t download the model</string>
+    <string name="VoskDeleteModelConfirm">Delete this model?</string>
+    <string name="VoskModelsShort">Language Models</string>
+    <string name="TranscribeProviderVosk">Vosk (offline)</string>
+    <string name="TranscribeProviderSystem">System Recognition</string>
+    <string name="SystemSttService">Recognition service</string>
+    <string name="SystemSttServiceDefault">System default</string>
+    <string name="SystemSttServiceNone">No recognition service found</string>
+    <string name="SystemSttRequiresAndroid13">System speech recognition requires Android 13 or newer</string>
+    <string name="VoskNothingRecognized">No speech recognized</string>
+    <string name="TranscribeSetupAction">Set up</string>
+    <string name="TranscribeSetupCredentials">Voice transcription is not configured</string>
+    <string name="TranscribeSetupVosk">No offline model downloaded</string>
+</resources>

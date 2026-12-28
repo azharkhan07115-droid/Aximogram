@@ -1,0 +1,115 @@
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/DownloadController.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/DownloadController.java
+@@ -247,6 +247,12 @@
+     public int currentRoamingPreset;
+ 
+     private static volatile DownloadController[] Instance = new DownloadController[UserConfig.MAX_ACCOUNT_COUNT];
++
++    public static DownloadController getInstanceIfCreated(int num) {
++        synchronized (DownloadController.class) {
++            return Instance[num];
++        }
++    }
+ 
+     public static DownloadController getInstance(int num) {
+         DownloadController localInstance = Instance[num];
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/LocationController.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/LocationController.java
+@@ -978,6 +978,7 @@
+     public static int getLocationsCount() {
+         int count = 0;
+         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
++            if (!UserConfig.getInstance(a).isClientActivated()) continue;
+             count += LocationController.getInstance(a).sharingLocationsUI.size();
+         }
+         return count;
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/LocationSharingService.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/LocationSharingService.java
+@@ -45,6 +45,7 @@
+             handler.postDelayed(runnable, 1000);
+             Utilities.stageQueue.postRunnable(() -> {
+                 for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
++                    if (!UserConfig.getInstance(a).isClientActivated()) continue;
+                     LocationController.getInstance(a).update();
+                 }
+             });
+@@ -85,6 +86,7 @@
+     private ArrayList<LocationController.SharingLocationInfo> getInfos() {
+         ArrayList<LocationController.SharingLocationInfo> infos = new ArrayList<>();
+         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
++            if (!UserConfig.getInstance(a).isClientActivated()) continue;
+             ArrayList<LocationController.SharingLocationInfo> arrayList = LocationController.getInstance(a).sharingLocationsUI;
+             if (!arrayList.isEmpty()) {
+                 infos.addAll(arrayList);
+@@ -188,6 +190,7 @@
+         boolean forever = false;
+         long timeLeft = 0;
+         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
++            if (!UserConfig.getInstance(a).isClientActivated()) continue;
+             final ArrayList<LocationController.SharingLocationInfo> infos = LocationController.getInstance(a).sharingLocationsUI;
+             for (int i = 0; i < infos.size(); i++) {
+                 final LocationController.SharingLocationInfo info = infos.get(i);
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
+@@ -1845,7 +1845,8 @@
+         audioInfo = null;
+         playMusicAgain = false;
+         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+-            DownloadController.getInstance(a).cleanup();
++            DownloadController controller = DownloadController.getInstanceIfCreated(a);
++            if (controller != null) controller.cleanup();
+         }
+         videoConvertQueue.clear();
+         generatingWaveform.clear();
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/StopLiveLocationReceiver.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/StopLiveLocationReceiver.java
+@@ -17,6 +17,7 @@
+     @Override
+     public void onReceive(Context context, Intent intent) {
+         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
++            if (!UserConfig.getInstance(a).isClientActivated()) continue;
+             LocationController.getInstance(a).removeAllLocationSharings();
+         }
+     }
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/FragmentContextView.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/FragmentContextView.java
+@@ -728,6 +728,7 @@
+                 builder.setPositiveButton(getString(R.string.Stop), (dialogInterface, i) -> {
+                     if (fragment instanceof DialogsActivity) {
+                         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
++                            if (!UserConfig.getInstance(a).isClientActivated()) continue;
+                             LocationController.getInstance(a).removeAllLocationSharings();
+                         }
+                     } else {
+@@ -815,6 +816,7 @@
+                     account = fragment.getCurrentAccount();
+                 } else if (LocationController.getLocationsCount() == 1) {
+                     for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
++                        if (!UserConfig.getInstance(a).isClientActivated()) continue;
+                         ArrayList<LocationController.SharingLocationInfo> arrayList = LocationController.getInstance(a).sharingLocationsUI;
+                         if (!arrayList.isEmpty()) {
+                             LocationController.SharingLocationInfo info = LocationController.getInstance(a).sharingLocationsUI.get(0);
+@@ -1453,6 +1455,7 @@
+         removeObservers();
+         if (!isLocation) {
+             for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
++                if (!UserConfig.getInstance(a).isClientActivated()) continue;
+                 GroupCallMessagesController.getInstance(a).unsubscribeFromCallMessages(0, this);
+             }
+         }
+@@ -1497,6 +1500,7 @@
+             checkLiveLocation(true);
+         } else {
+             for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
++                if (!UserConfig.getInstance(a).isClientActivated()) continue;
+                 observersGroup[a] = NotificationCenter.getInstance(a)
+                     .createObserversGroup(this)
+                     .add(NotificationCenter.messagePlayingDidReset)
+@@ -1789,6 +1793,7 @@
+                 String str;
+                 ArrayList<LocationController.SharingLocationInfo> infos = new ArrayList<>();
+                 for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
++                    if (!UserConfig.getInstance(a).isClientActivated()) continue;
+                     infos.addAll(LocationController.getInstance(a).sharingLocationsUI);
+                 }
+                 if (infos.size() == 1) {

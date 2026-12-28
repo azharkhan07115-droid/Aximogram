@@ -1,0 +1,115 @@
+--- a/TMessagesProj/build.gradle
++++ b/TMessagesProj/build.gradle
+@@ -25,8 +25,8 @@
+ def buildTimestamp = System.getenv('BUILD_TIMESTAMP') ?: '0'
+ def commitId = System.getenv('COMMIT_ID')
+ def shortCommit = commitId?.take(7) ?: ''
+-def verName = "${APP_VERSION_NAME}-Axiomgram.1.1.2"
+-def verCode = 1271
++def verName = "${APP_VERSION_NAME}-Axiomgram.1.1.3"
++def verCode = 1272
+ 
+ def officialVer = APP_VERSION_NAME
+ def officialCode = APP_VERSION_CODE
+--- a/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
+@@ -3272,9 +3272,8 @@
+ 
+         maximumVelocity = ViewConfiguration.get(context).getScaledMaximumFlingVelocity();
+ 
+-        // The list only needs common text paints. ChatActivity initializes its own drawables on entry.
+-        // Inflating the entire chat asset set here stalls the OTP-to-main transition on cold storage.
+-        Theme.createChatResources(context, true);
++        // Restore upstream full-resource initialization before asynchronous chat/profile updates.
++        AndroidUtilities.runOnUIThread(() -> Theme.createChatResources(context, false));
+ 
+         authHintCell = null;
+         activeGiftAuctionsHintCell = null;
+--- a/TMessagesProj/src/main/java/org/telegram/ui/LoginActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/LoginActivity.java
+@@ -817,7 +817,7 @@
+         updateProxyButton(false, true);*/
+         moreButtonView = new ActionBarMenuItem(context, null, 0, Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+         moreButtonView.setIcon(R.drawable.ic_ab_other);
+-        moreButtonView.addSubItem(5, R.drawable.msg_info, "Axiomgram build 1271 & diagnostics");
++        moreButtonView.addSubItem(5, R.drawable.msg_info, "Axiomgram build 1272 & diagnostics");
+         moreButtonView.addSubItem(0, R.drawable.msg_policy_solar, getString(R.string.Proxy));
+         moreButtonView.addSubItem(1, R.drawable.msg_qrcode_solar, getString(R.string.ImportLogin));
+         if (BuildVars.SUPPORTS_PASSKEYS) moreButtonView.addSubItem(4, R.drawable.menu_passkey_add, getString(R.string.PasskeyLogin));
+@@ -1752,7 +1752,7 @@
+             showIncompleteLoginResponse();
+             return;
+         }
+-        app.exteraless.status.AxiomLoginDiagnostics.phase("Authorization validated");
++        // Keep upstream account/database initialization ordering; connect optional services after the main view attaches.
+         BackButtonMenuRecent.clearRecentDialogs(currentAccount);
+         PasscodeHelper.removePasscodeForAccount(currentAccount);
+         MessagesController.getInstance(currentAccount).cleanup();
+@@ -1762,8 +1762,6 @@
+         UserConfig.getInstance(currentAccount).syncContacts = syncContacts;
+         UserConfig.getInstance(currentAccount).setCurrentUser(res.user);
+         UserConfig.getInstance(currentAccount).saveConfig(true);
+-        app.exteraless.status.AxiomLoginDiagnostics.phase("Local account saved");
+-        app.exteraless.status.AxiomServiceGate.accountChanged();
+         MessagesStorage.getInstance(currentAccount).cleanup(true);
+         ArrayList<TLRPC.User> users = new ArrayList<>();
+         users.add(res.user);
+@@ -1787,7 +1785,6 @@
+         }
+         MediaDataController.getInstance(currentAccount).loadStickersByEmojiOrName(AndroidUtilities.STICKERS_PLACEHOLDER_PACK_NAME, false, true);
+ 
+-        app.exteraless.status.AxiomLoginDiagnostics.phase("Opening chats");
+         needFinishActivity(afterSignup, res.setup_password_required, res.otherwise_relogin_days);
+     }
+ 
+--- a/TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java
+@@ -352,6 +352,7 @@
+     @Override
+     public void onResume() {
+         super.onResume();
++        connectAxiomAfterMainFrame();
+         if (miniPlayer != null) {
+             miniPlayer.update(true);
+         }
+@@ -360,6 +361,29 @@
+         checkUnreadCount(true);
+ 
+         showAccountChangeHint();
++    }
++
++    private boolean axiomAccountConnected;
++    private boolean axiomConnectionPosted;
++
++    private void connectAxiomAfterMainFrame() {
++        if (axiomAccountConnected || axiomConnectionPosted || fragmentView == null) return;
++        final View mainView = fragmentView;
++        final long accountUser = UserConfig.getInstance(currentAccount).getClientUserId();
++        if (accountUser <= 0) return;
++        axiomConnectionPosted = true;
++        mainView.postOnAnimation(() -> {
++            axiomConnectionPosted = false;
++            if (fragmentView != mainView || !mainView.isAttachedToWindow()
++                    || UserConfig.getInstance(currentAccount).getClientUserId() != accountUser) return;
++            axiomAccountConnected = true;
++            try {
++                app.exteraless.status.AxiomLoginDiagnostics.phase("Main UI attached");
++                app.exteraless.status.AxiomServiceGate.accountChanged();
++            } catch (RuntimeException | LinkageError error) {
++                FileLog.e("Optional Axiomgram background connection", error);
++            }
++        });
+     }
+ 
+     private void checkContactsTabBadge() {
+--- a/TMessagesProj/src/main/java/tw/nekomimi/nekogram/config/ConfigItem.java
++++ b/TMessagesProj/src/main/java/tw/nekomimi/nekogram/config/ConfigItem.java
+@@ -40,7 +40,7 @@
+             case "sendReadMessagePackets", "sendReadStoriesPackets", "sendOnlinePackets", "sendUploadProgress" -> Boolean.TRUE;
+             case "sendOfflinePacketAfterOnline", "showGhostInDrawer", "showGhostModeStatus",
+                     "GhostScheduledSend", "disableChoosingSticker", "ignoreContentRestrictions",
+-                    "ForwardProtectedAsCopy", "EnableSaveDeletedMessages", "EnableSaveEditsHistory",
++                    "ForwardProtectedAsCopy", "EnableSaveEditsHistory",
+                     "MessageSavingSaveMedia", "SaveLocalLastSeen", "OEAyuSaveReadDate",
+                     "ReplyToDeletedAsQuote", "localPremium" -> Boolean.FALSE;
+             default -> null;

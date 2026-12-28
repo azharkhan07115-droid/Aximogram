@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Строки интеграции с Nothing Glyph. -->
+<resources>
+    <string name="OEGlyphTitle">Nothing Glyph</string>
+    <string name="OEGlyphEnable">Enable Glyph</string>
+    <string name="OEGlyphNewMessage">New Messages</string>
+    <string name="OEGlyphCalls">Incoming Calls</string>
+    <string name="OEGlyphRecording">Recording</string>
+    <string name="OEGlyphScreenOff">Only When Screen Is Off</string>
+    <string name="OEGlyphPreview">Preview</string>
+    <string name="OEGlyphUnsupported">Glyph Interface is only available on Nothing phones</string>
+    <string name="OEGlyphInfo">Lights up the Glyph Interface on the back of your Nothing phone: a flash for incoming messages, the Axiomgram logo on the Phone (3) Glyph Matrix and a breathing glow while recording voice messages or receiving a call. Muted chats never trigger the flash.</string>
+</resources>

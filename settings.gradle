@@ -1,0 +1,53 @@
+pluginManagement {
+    repositories {
+        google {
+            content {
+                includeGroupByRegex("com\\.android.*")
+                includeGroupByRegex("com\\.google.*")
+                includeGroupByRegex("androidx.*")
+            }
+        }
+        mavenCentral()
+        gradlePluginPortal()
+    }
+    includeBuild('TMessagesProj_Modules/media/build-logic-settings')
+}
+plugins {
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+    id 'gradlebuild.media3-settings-logic'
+}
+
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.PREFER_SETTINGS)
+    repositories {
+        google()
+        mavenCentral()
+        // Aliuhook (Xposed-совместимые хуки поверх LSPlant) для движка плагинов
+        maven { url "https://maven.aliucord.com/releases" }
+    }
+}
+
+rootProject.name = 'Axiomgram'
+include ':TMessagesProj'
+
+include ':TMessagesProj_Modules:webrtc'
+include ':TMessagesProj_Modules:jlatexmath'
+project(':TMessagesProj_Modules:jlatexmath').projectDir = file('TMessagesProj_Modules/jlatexmath/jlatexmath')
+
+def media3Dir = file('TMessagesProj_Modules/media')
+
+def rootLocalProperties = file('local.properties')
+if (rootLocalProperties.exists()) {
+    def props = new Properties()
+    rootLocalProperties.withInputStream { props.load(it) }
+    def sdkDir = props.getProperty('sdk.dir')
+    if (sdkDir) {
+        def media3LocalProperties = new File(media3Dir, 'local.properties')
+        def content = "sdk.dir=" + sdkDir.replace('\\', '\\\\') + "\n"
+        if (!media3LocalProperties.exists() || media3LocalProperties.text != content) {
+            media3LocalProperties.text = content
+        }
+    }
+}
+
+includeMedia3.execute(media3Dir)
